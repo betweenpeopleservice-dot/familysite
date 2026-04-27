@@ -1,0 +1,2581 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rune Bastion TD — Incremental Tower Defense (Prestige + Maps)</title>
+  <style>
+    :root{
+      --bg:#0b0f16; --panel:#101826; --panel2:#0f1420; --line:#20304a;
+      --text:#e7f0ff; --muted:#9db0cc; --good:#53f2a6; --bad:#ff5d73; --warn:#ffd166;
+      --accent:#5aa9ff; --accent2:#b388ff; --gold:#ffd166; --sigil:#ffd7ff;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --r:14px;
+      --font: system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Helvetica Neue", sans-serif;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:var(--font); color:var(--text);
+      background:
+        radial-gradient(1200px 700px at 20% -10%, rgba(90,169,255,.20), transparent 55%),
+        radial-gradient(900px 600px at 85% 10%, rgba(179,136,255,.16), transparent 50%),
+        radial-gradient(800px 700px at 50% 120%, rgba(83,242,166,.10), transparent 55%),
+        var(--bg);
+      overflow:hidden;
+    }
+    .app{
+      height:100%;
+      display:grid;
+      grid-template-columns: 430px 1fr 370px;
+      gap:12px;
+      padding:12px;
+    }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.03), transparent 30%), var(--panel);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      display:flex;
+      flex-direction:column;
+      min-height:0;
+    }
+    .card header{
+      padding:12px 12px 10px;
+      border-bottom:1px solid rgba(255,255,255,.06);
+      display:flex; align-items:center; justify-content:space-between;
+      background: linear-gradient(90deg, rgba(90,169,255,.08), rgba(179,136,255,.06));
+    }
+    .title{display:flex; flex-direction:column; gap:2px;}
+    .title b{font-size:14px; letter-spacing:.2px}
+    .title span{font-size:12px; color:var(--muted)}
+    .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+    .pill{
+      display:inline-flex; align-items:center; gap:6px;
+      border:1px solid rgba(255,255,255,.08);
+      background: rgba(0,0,0,.20);
+      padding:6px 10px; border-radius:999px;
+      font-size:12px; color:var(--muted);
+    }
+    .pill b{color:var(--text); font-weight:800}
+    .btn{
+      user-select:none;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      color:var(--text);
+      padding:8px 10px; border-radius:10px;
+      font-size:12px;
+      cursor:pointer;
+      transition: transform .05s ease, background .15s ease, border-color .15s ease;
+    }
+    .btn:hover{background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.16)}
+    .btn:active{transform: translateY(1px)}
+    .btn.primary{
+      background: linear-gradient(90deg, rgba(90,169,255,.30), rgba(179,136,255,.22));
+      border-color: rgba(90,169,255,.45);
+    }
+    .btn.good{background: rgba(83,242,166,.10); border-color: rgba(83,242,166,.35);}
+    .btn.bad{background: rgba(255,93,115,.10); border-color: rgba(255,93,115,.35);}
+    .btn.sigil{background: rgba(255,215,255,.10); border-color: rgba(255,215,255,.35);}
+    .tabs{
+      display:flex; gap:8px; padding:10px; border-bottom:1px solid rgba(255,255,255,.06);
+      background: rgba(0,0,0,.10);
+      flex-wrap:wrap;
+    }
+    .tab{
+      padding:8px 10px; border-radius:10px; cursor:pointer;
+      border:1px solid rgba(255,255,255,.10);
+      font-size:12px; color:var(--muted);
+      background: rgba(255,255,255,.03);
+      user-select:none;
+    }
+    .tab.active{
+      color:var(--text);
+      border-color: rgba(90,169,255,.45);
+      background: rgba(90,169,255,.10);
+    }
+    .content{padding:10px; overflow:auto; min-height:0}
+    .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+    .grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px}
+    .panel{
+      background: rgba(0,0,0,.18);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius: 12px;
+      padding:10px;
+    }
+    .panel h3{
+      margin:0 0 8px 0; font-size:13px; letter-spacing:.2px;
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .muted{color:var(--muted); font-size:12px; line-height:1.4}
+    .small{font-size:12px}
+    .hr{height:1px; background: rgba(255,255,255,.06); margin:10px 0}
+    .list{display:flex; flex-direction:column; gap:8px}
+    .item{
+      border:1px solid rgba(255,255,255,.06);
+      background: rgba(255,255,255,.03);
+      border-radius: 12px;
+      padding:10px;
+      display:flex; gap:10px; align-items:flex-start;
+    }
+    .icon{
+      width:42px; height:42px; border-radius:12px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.08);
+      display:flex; align-items:center; justify-content:center;
+      overflow:hidden;
+      flex:0 0 auto;
+    }
+    .item .meta{flex:1}
+    .item .meta b{display:block; font-size:13px}
+    .item .meta span{display:block; font-size:12px; color:var(--muted); margin-top:3px; line-height:1.35}
+    .item .actions{display:flex; flex-direction:column; gap:6px; align-items:stretch}
+    .kv{display:grid; grid-template-columns: 1fr auto; gap:6px; font-size:12px; color:var(--muted)}
+    .kv b{color:var(--text)}
+    .hint{
+      padding:10px;
+      border:1px dashed rgba(255,255,255,.14);
+      background: rgba(90,169,255,.06);
+      border-radius: 12px;
+      font-size:12px; color:var(--muted);
+      line-height:1.45;
+    }
+    .canvasWrap{
+      position:relative; overflow:hidden; flex:1; min-height:0;
+      background:
+        radial-gradient(900px 600px at 30% 10%, rgba(90,169,255,.12), transparent 55%),
+        radial-gradient(700px 600px at 80% 50%, rgba(83,242,166,.08), transparent 55%),
+        rgba(0,0,0,.15);
+    }
+    canvas{display:block; width:100%; height:100%}
+    .overlay{
+      position:absolute; inset:10px 10px auto 10px;
+      display:flex; gap:10px; flex-wrap:wrap;
+      pointer-events:none;
+    }
+    .overlay .pill{pointer-events:none}
+    .toast{
+      position:absolute; left:10px; bottom:10px;
+      background: rgba(0,0,0,.55);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius: 12px;
+      padding:8px 10px;
+      font-size:12px;
+      color:var(--muted);
+      max-width:min(560px, 90%);
+      box-shadow: var(--shadow);
+      display:none;
+    }
+    .toast.show{display:block}
+    .toast b{color:var(--text)}
+    .skillTree{
+      display:grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap:8px;
+    }
+    .node{
+      border:1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
+      border-radius: 14px;
+      padding:8px;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .06s ease, border-color .15s ease, background .15s ease, opacity .15s ease;
+      position:relative;
+      min-height:98px;
+      display:flex; flex-direction:column; gap:6px;
+    }
+    .node:hover{background: rgba(255,255,255,.05)}
+    .node:active{transform: translateY(1px)}
+    .node.locked{opacity:.55; cursor:not-allowed}
+    .node.owned{
+      border-color: rgba(83,242,166,.45);
+      background: rgba(83,242,166,.06);
+    }
+    .node .top{display:flex; gap:8px; align-items:center}
+    .node .nicon{
+      width:34px; height:34px; border-radius: 12px;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18);
+      flex:0 0 auto;
+    }
+    .node .name{font-size:12px; line-height:1.2}
+    .node .desc{font-size:11px; color:var(--muted); line-height:1.25}
+    .badge{
+      position:absolute; top:8px; right:8px;
+      font-size:11px; color:var(--muted);
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.22);
+      padding:4px 7px; border-radius: 999px;
+    }
+    .badge.good{border-color: rgba(83,242,166,.35); color: rgba(83,242,166,.95)}
+    .badge.warn{border-color: rgba(255,209,102,.35); color: rgba(255,209,102,.95)}
+    .badge.sigil{border-color: rgba(255,215,255,.35); color: rgba(255,215,255,.95)}
+    .footerBar{
+      padding:10px;
+      border-top:1px solid rgba(255,255,255,.06);
+      display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;
+      background: rgba(0,0,0,.12);
+    }
+    .tiny{font-size:11px; color:var(--muted)}
+    .kbd{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.25);
+      padding:2px 6px; border-radius:8px; font-size:11px; color:var(--muted)}
+    .dangerBox{
+      padding:10px;
+      border:1px solid rgba(255,93,115,.22);
+      background: rgba(255,93,115,.06);
+      border-radius: 12px;
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.4;
+    }
+    .okBox{
+      padding:10px;
+      border:1px solid rgba(83,242,166,.18);
+      background: rgba(83,242,166,.06);
+      border-radius: 12px;
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.4;
+    }
+    input[type="text"]{
+      width:100%;
+      border-radius: 10px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.22);
+      color:var(--text);
+      padding:8px 10px;
+      font-size:12px;
+      outline:none;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- LEFT -->
+  <section class="card" id="leftCard">
+    <header>
+      <div class="title">
+        <b>Rune Bastion TD</b>
+        <span>TD + инкрементал • карты • престиж • дерево 120+ нод</span>
+      </div>
+      <div class="row">
+        <button class="btn" id="btnSave">Сохранить</button>
+        <button class="btn bad" id="btnWipe">Сброс</button>
+      </div>
+    </header>
+
+    <div class="tabs" id="leftTabs">
+      <div class="tab active" data-tab="battle">Бой</div>
+      <div class="tab" data-tab="towers">Башни</div>
+      <div class="tab" data-tab="upgrades">Улучшения</div>
+      <div class="tab" data-tab="maps">Карты</div>
+      <div class="tab" data-tab="prestige">Престиж</div>
+      <div class="tab" data-tab="stats">Статы</div>
+    </div>
+
+    <div class="content" id="leftContent"></div>
+
+    <div class="footerBar">
+      <div class="row">
+        <span class="tiny">Подсказки: <span class="kbd">ЛКМ</span> поставить/выбрать • <span class="kbd">ПКМ</span> убрать</span>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="btnStartWave">Старт волны</button>
+        <button class="btn" id="btnAuto">Авто: выкл</button>
+        <button class="btn" id="btnSpeed">Скорость ×1</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CENTER -->
+  <section class="card">
+    <header>
+      <div class="row">
+        <span class="pill">💰 <b id="uiGold">0</b></span>
+        <span class="pill">🧪 <b id="uiEssence">0</b></span>
+        <span class="pill">📜 <b id="uiResearch">0</b></span>
+        <span class="pill">✨ <b id="uiSigils">0</b></span>
+        <span class="pill">🗺️ <b id="uiMap">—</b></span>
+        <span class="pill">🌊 <b id="uiWave">1</b></span>
+      </div>
+      <div class="row">
+        <span class="pill">❤️ база <b id="uiHP">100</b></span>
+        <span class="pill">🏰 лимит башен <b id="uiCap">0</b></span>
+        <span class="pill">☠️ убийств <b id="uiKills">0</b></span>
+        <span class="pill">⏱️ DPS <b id="uiDps">0</b></span>
+      </div>
+    </header>
+
+    <div class="canvasWrap" id="canvasWrap">
+      <canvas id="game"></canvas>
+      <div class="overlay">
+        <span class="pill">Режим: <b id="uiMode">постройка</b></span>
+        <span class="pill">Выбор: <b id="uiSelected">нет</b></span>
+        <span class="pill">Доход: <b id="uiIncome">0</b>/с</span>
+        <span class="pill">Бонусы престижа: <b id="uiPrestigeBonus">×1.00</b></span>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </section>
+
+  <!-- RIGHT -->
+  <section class="card" id="rightCard">
+    <header>
+      <div class="title">
+        <b>Дерево навыков</b>
+        <span>SP: <b id="uiSP">0</b> • банк: <b id="uiSPBank">0</b></span>
+      </div>
+      <div class="row">
+        <button class="btn" id="btnTreeFilterAll">Все</button>
+        <button class="btn" id="btnTreeFilterEco">Экономика</button>
+        <button class="btn" id="btnTreeFilterWar">Бой</button>
+        <button class="btn" id="btnTreeFilterElem">Стихии</button>
+        <button class="btn" id="btnTreeFilterUtil">Утилити</button>
+      </div>
+    </header>
+
+    <div class="tabs" id="rightTabs">
+      <div class="tab active" data-tab="tree">Дерево</div>
+      <div class="tab" data-tab="quick">Доступные</div>
+      <div class="tab" data-tab="codex">Кодекс</div>
+      <div class="tab" data-tab="tips">Советы</div>
+    </div>
+
+    <div class="content" id="rightContent"></div>
+
+    <div class="footerBar">
+      <div class="row">
+        <button class="btn good" id="btnClaimSP">Забрать очки</button>
+        <span class="tiny">SP дают волны и достижения</span>
+      </div>
+      <div class="row">
+        <button class="btn" id="btnExport">Экспорт</button>
+        <button class="btn" id="btnImport">Импорт</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(() => {
+  // ---------- Utils ----------
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a,b,t)=>a+(b-a)*t;
+  const dist = (ax,ay,bx,by)=>Math.hypot(ax-bx, ay-by);
+  const now = () => performance.now();
+  const fmt = (n) => {
+    if (!isFinite(n)) return "∞";
+    if (n < 1000) return Math.floor(n).toString();
+    const units = ["K","M","B","T"];
+    let u = -1;
+    while (n >= 1000 && u < units.length-1) { n/=1000; u++; }
+    return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : n.toFixed(0)) + units[u];
+  };
+
+  // ---------- Canvas ----------
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const canvasWrap = document.getElementById("canvasWrap");
+  let W=100, H=100, DPR=1;
+
+  function resize(){
+    const rect = canvas.getBoundingClientRect();
+    DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    W = Math.floor(rect.width);
+    H = Math.floor(rect.height);
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  window.addEventListener("resize", resize);
+
+  // ---------- Map system ----------
+  // Path points in relative coords (0..1). We'll scale to canvas.
+  const MAPS = {
+    meadow: {
+      id:"meadow",
+      name:"Луговой изгиб",
+      desc:"Классика: средняя длина, два ключевых поворота.",
+      tint:["rgba(83,242,166,.10)","rgba(90,169,255,.10)"],
+      pathWidth: 30,
+      points: [
+        {x:0.08,y:0.16},{x:0.36,y:0.16},{x:0.36,y:0.46},{x:0.70,y:0.46},{x:0.70,y:0.76},{x:0.92,y:0.76},
+      ],
+      unlockWave: 1,
+      mod: { enemyHp: 1.00, enemySpd: 1.00, bounty: 1.00 }
+    },
+    fjord: {
+      id:"fjord",
+      name:"Фьорд стужи",
+      desc:"Дорога длиннее: удобно для DOT (огонь/яд).",
+      tint:["rgba(83,190,255,.14)","rgba(179,136,255,.08)"],
+      pathWidth: 30,
+      points: [
+        {x:0.08,y:0.22},{x:0.26,y:0.22},{x:0.26,y:0.62},{x:0.46,y:0.62},{x:0.46,y:0.32},{x:0.66,y:0.32},{x:0.66,y:0.80},{x:0.92,y:0.80},
+      ],
+      unlockWave: 8,
+      mod: { enemyHp: 1.06, enemySpd: 0.98, bounty: 1.05 }
+    },
+    spiral: {
+      id:"spiral",
+      name:"Алый спиральник",
+      desc:"Много поворотов: коридоры под контроль и AOE.",
+      tint:["rgba(255,93,115,.10)","rgba(255,209,102,.08)"],
+      pathWidth: 30,
+      points: [
+        {x:0.08,y:0.20},{x:0.80,y:0.20},{x:0.80,y:0.40},{x:0.22,y:0.40},{x:0.22,y:0.62},{x:0.72,y:0.62},{x:0.72,y:0.80},{x:0.92,y:0.80},
+      ],
+      unlockWave: 16,
+      mod: { enemyHp: 1.10, enemySpd: 1.02, bounty: 1.10 }
+    },
+    bridges: {
+      id:"bridges",
+      name:"Двойные мосты",
+      desc:"Прямая + резкий поворот: хорошо для снайпера/призмы.",
+      tint:["rgba(255,215,255,.10)","rgba(90,169,255,.10)"],
+      pathWidth: 28,
+      points: [
+        {x:0.08,y:0.55},{x:0.60,y:0.55},{x:0.60,y:0.18},{x:0.86,y:0.18},{x:0.86,y:0.78},{x:0.92,y:0.78},
+      ],
+      unlockWave: 24,
+      mod: { enemyHp: 1.04, enemySpd: 1.06, bounty: 1.12 }
+    }
+  };
+
+  function mapUnlocked(mapId){
+    const m = MAPS[mapId];
+    if (!m) return false;
+    if ((S.bestWave||1) >= m.unlockWave) return true;
+    // also unlock via skills
+    if (owned("unlock_map_"+mapId)) return true;
+    return mapId === "meadow";
+  }
+
+  function currentMap(){
+    return MAPS[S.mapId] || MAPS.meadow;
+  }
+
+  function applyMapBackground(){
+    const m = currentMap();
+    const a = m.tint?.[0] || "rgba(90,169,255,.12)";
+    const b = m.tint?.[1] || "rgba(83,242,166,.08)";
+    canvasWrap.style.background =
+      `radial-gradient(900px 600px at 30% 10%, ${a}, transparent 55%),
+       radial-gradient(700px 600px at 80% 50%, ${b}, transparent 55%),
+       rgba(0,0,0,.15)`;
+  }
+
+  // ---------- Path helpers ----------
+  function getPathPoints(){
+    const m = currentMap();
+    const margin = 60;
+    const pts = m.points.map(p=>({
+      x: margin + p.x*(W-2*margin),
+      y: margin + p.y*(H-2*margin),
+    }));
+    return pts;
+  }
+
+  function pathTotalLength(){
+    const pts = getPathPoints();
+    let total=0;
+    for (let i=0;i<pts.length-1;i++){
+      total += dist(pts[i].x,pts[i].y,pts[i+1].x,pts[i+1].y);
+    }
+    return total;
+  }
+
+  function pointAlongPath(t){
+    const pts = getPathPoints();
+    let lens = [];
+    let total = 0;
+    for (let i=0;i<pts.length-1;i++){
+      const l = dist(pts[i].x,pts[i].y,pts[i+1].x,pts[i+1].y);
+      lens.push(l);
+      total += l;
+    }
+    let d = t * total;
+    for (let i=0;i<lens.length;i++){
+      if (d <= lens[i]){
+        const a = pts[i], b = pts[i+1];
+        const u = lens[i] <= 0 ? 0 : d / lens[i];
+        return {x: lerp(a.x,b.x,u), y: lerp(a.y,b.y,u), seg:i, u};
+      }
+      d -= lens[i];
+    }
+    const last = pts[pts.length-1];
+    return {x:last.x, y:last.y, seg:pts.length-2, u:1};
+  }
+
+  // ---------- Save / State ----------
+  const SAVE_KEY = "rune_bastion_td_save_v2";
+
+  const defaultState = () => ({
+    ver: 2,
+    gold: 0,
+    essence: 0,
+    baseHP: 100,
+    baseHPMax: 100,
+    wave: 1,
+    waveInProgress: false,
+    waveTimer: 0,
+    spawnIndex: 0,
+    enemiesSpawned: 0,
+    kills: 0,
+    towers: [],
+    selectedTowerId: null,
+    autoWave: false,
+    speed: 1,
+
+    mapId: "meadow",
+
+    prestige: {
+      sigils: 0,
+      times: 0,
+      totalSigils: 0
+    },
+
+    upgrades: {
+      mine: 0,
+      salvage: 0,
+      blueprint: 0,
+      alchemy: 0,
+      workshop: 0,
+      bounty: 0,
+    },
+
+    skillPoints: 0,
+    skillPointsBank: 0,
+    skillsOwned: {},
+
+    bestWave: 1,
+    totalGoldEarned: 0,
+    totalGoldSpent: 0,
+    totalEssenceEarned: 0,
+    totalDamage: 0,
+    lastSave: Date.now(),
+  });
+
+  let S = null;
+
+  function load(){
+    try{
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw){
+        // attempt migrate from v1 key
+        const old = localStorage.getItem("rune_bastion_td_save_v1");
+        if (old){
+          const obj = JSON.parse(old);
+          S = {...defaultState(), ...obj, ver:2};
+          S.mapId = "meadow";
+          S.prestige = {...defaultState().prestige};
+        } else {
+          S = defaultState();
+        }
+        bootstrapNewRun();
+        return;
+      }
+      const obj = JSON.parse(raw);
+      S = {...defaultState(), ...obj};
+      S.upgrades = {...defaultState().upgrades, ...(obj.upgrades||{})};
+      S.skillsOwned = obj.skillsOwned || {};
+      S.prestige = {...defaultState().prestige, ...(obj.prestige||{})};
+      if (!Array.isArray(S.towers)) S.towers = [];
+      if (!S.mapId) S.mapId = "meadow";
+    }catch(e){
+      S = defaultState();
+      bootstrapNewRun();
+    }
+  }
+
+  function save(silent=false){
+    S.lastSave = Date.now();
+    localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+    if (!silent) toast("✅ Сохранено", "Игра сохранена в браузере.");
+  }
+
+  function wipe(){
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem("rune_bastion_td_save_v1");
+    S = defaultState();
+    enemies.length = 0;
+    projectiles.length = 0;
+    bootstrapNewRun();
+    toast("🧹 Сброс", "Прогресс очищен. Начинаем заново!");
+    renderAll();
+  }
+
+  // ---------- Toast ----------
+  const toastEl = document.getElementById("toast");
+  let toastUntil = 0;
+  function toast(title, msg){
+    toastEl.innerHTML = `<b>${title}</b><div style="margin-top:4px">${msg}</div>`;
+    toastEl.classList.add("show");
+    toastUntil = now() + 2200;
+  }
+
+  // ---------- Skill tree infra ----------
+  const SKILLS = [];
+  const SKILL_BY_ID = new Map();
+  const TAG_TO_IDS = new Map();
+
+  function addSkill(s){
+    SKILLS.push(s);
+    SKILL_BY_ID.set(s.id, s);
+    for (const t of (s.tags||[])){
+      if (!TAG_TO_IDS.has(t)) TAG_TO_IDS.set(t, []);
+      TAG_TO_IDS.get(t).push(s.id);
+    }
+  }
+  function owned(id){ return !!S.skillsOwned[id]; }
+  function ownedCountInTag(tag){
+    const ids = TAG_TO_IDS.get(tag) || [];
+    let c = 0;
+    for (const id of ids) if (owned(id)) c++;
+    return c;
+  }
+
+  // ---------- Prestige math ----------
+  function prestigePower(){
+    // diminishing returns
+    return Math.sqrt(Math.max(0, S.prestige.sigils || 0));
+  }
+  function prestigeMult(){
+    const p = prestigePower();
+    return 1 + 0.06 * p; // shown in UI; affects a few things
+  }
+
+  // ---------- Mechanics modifiers ----------
+  const M = {
+    // economy
+    towerCostMult(){
+      let m = 1;
+      m *= (1 - 0.04 * (S.upgrades.blueprint||0));
+      m *= (1 - 0.01 * ownedCountInTag("eco_cost"));
+      // prestige slight cost reduction
+      m *= 1 / (1 + 0.02*prestigePower());
+      m = Math.max(0.50, m);
+      return m;
+    },
+    salvageRefund(){
+      let r = 0.45 + 0.05*(S.upgrades.salvage||0);
+      r += 0.01 * ownedCountInTag("util_refund");
+      r = clamp(r, 0.35, 0.92);
+      return r;
+    },
+    goldPerKill(){
+      const mapB = currentMap().mod?.bounty || 1;
+      let g = 3 + (S.upgrades.bounty||0) * 1.0;
+      g *= (1 + 0.02 * ownedCountInTag("eco_bounty"));
+      g *= (1 + 0.05 * prestigePower());
+      g *= mapB;
+      return g;
+    },
+    passiveGoldPerSec(){
+      let g = 0;
+      g += 0.6 * (S.upgrades.mine||0);
+      g *= (1 + 0.06 * ownedCountInTag("eco_income"));
+      g *= (1 + 0.07 * prestigePower());
+      return g;
+    },
+    essenceMult(){
+      let m = 1 + 0.10 * (S.upgrades.alchemy||0);
+      m *= (1 + 0.05 * ownedCountInTag("eco_essence"));
+      m *= (1 + 0.05 * prestigePower());
+      return m;
+    },
+    baseHPMax(){
+      let hp = 100 + 10 * ownedCountInTag("util_basehp");
+      hp *= (1 + 0.03*prestigePower());
+      return Math.floor(hp);
+    },
+    // combat
+    towerDamageMult(){
+      let m = 1;
+      m *= (1 + 0.05 * ownedCountInTag("war_dmg"));
+      m *= (1 + 0.03 * ownedCountInTag("elem_mastery"));
+      m *= (1 + 0.05 * prestigePower());
+      // aura from banners computed elsewhere
+      return m;
+    },
+    towerRangeMult(){
+      let m = 1 + 0.03 * ownedCountInTag("war_range");
+      return m;
+    },
+    towerFireRateMult(){
+      let m = 1 + 0.03 * ownedCountInTag("war_speed");
+      return m;
+    },
+    critChance(){
+      return 0.02 * ownedCountInTag("war_crit");
+    },
+    critMult(){
+      return 1.6 + 0.08 * ownedCountInTag("war_crit");
+    },
+
+    // unique mechanics from tree
+    pierceBonus(){ return ownedCountInTag("mech_pierce"); },          // +1 per node
+    splashBonus(){ return ownedCountInTag("mech_splash"); },          // +8% radius per node
+    burnBonus(){ return ownedCountInTag("mech_burn"); },              // +12% duration per node
+    poisonBonus(){ return ownedCountInTag("mech_poison"); },          // +12% duration per node
+    slowBonus(){ return ownedCountInTag("mech_slow"); },              // +2% slow power per node
+    chainRangeBonus(){ return ownedCountInTag("mech_chainrange"); },  // +10% chain range per node
+    startGoldBonus(){ return ownedCountInTag("mech_startgold"); },    // +25 gold per node
+    towerCap(){
+      return 18 + 2 * ownedCountInTag("mech_towercap");
+    },
+    researchGainMult(){
+      return 1 + 0.10 * ownedCountInTag("util_research");
+    }
+  };
+
+  // ---------- Icons ----------
+  function svgIcon(seed, size=64){
+    let h = 2166136261;
+    for (let i=0;i<seed.length;i++){
+      h ^= seed.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const a = (h >>> 0) % 360;
+    const b = ((h >>> 8) % 360);
+    const s1 = 55 + ((h>>>20)%30);
+    const l1 = 48 + ((h>>>12)%12);
+    const s2 = 60 + ((h>>>18)%25);
+    const l2 = 40 + ((h>>>10)%18);
+    const p1 = 10 + ((h>>>6)%22);
+    const p2 = 12 + ((h>>>4)%22);
+    const rot = (h>>>0)%360;
+
+    const svg =
+`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(${a},${s1}%,${l1}%)"/>
+      <stop offset="1" stop-color="hsl(${b},${s2}%,${l2}%)"/>
+    </linearGradient>
+    <radialGradient id="r" cx="0.3" cy="0.3" r="0.9">
+      <stop offset="0" stop-color="rgba(255,255,255,.45)"/>
+      <stop offset="1" stop-color="rgba(255,255,255,0)"/>
+    </radialGradient>
+    <filter id="s" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="rgba(0,0,0,.35)"/>
+    </filter>
+  </defs>
+  <rect x="5" y="5" width="54" height="54" rx="14" fill="url(#g)" opacity="0.95"/>
+  <path d="M 32 ${p1} L ${52-p2} 32 L 32 ${54-p1} L ${12+p2} 32 Z" fill="rgba(0,0,0,.18)" filter="url(#s)" transform="rotate(${rot} 32 32)"/>
+  <circle cx="24" cy="24" r="10" fill="url(#r)"/>
+  <path d="M18 44 C 26 34, 38 34, 46 44" stroke="rgba(255,255,255,.55)" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg>`;
+    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  }
+
+  // ---------- Towers ----------
+  const TOWER_TYPES = {
+    bolt: {
+      name: "Болт-турель",
+      desc: "Дешёвая. Стабильный урон по одной цели. Хорошо апается в пробивание.",
+      baseCost: 60,
+      iconSeed: "bolt",
+      stats: { dmg: 12, range: 120, rate: 0.85, projSpeed: 520, pierce: 0 },
+      element: "physical",
+      unlock: () => true
+    },
+    frost: {
+      name: "Ледяная руна",
+      desc: "Замедляет врагов. Контроль решает на сложных картах.",
+      baseCost: 95,
+      iconSeed: "frost",
+      stats: { dmg: 8, range: 130, rate: 1.0, projSpeed: 450, slow: 0.25 },
+      element: "frost",
+      unlock: () => true
+    },
+    fire: {
+      name: "Пламя-руна",
+      desc: "Поджигает цель (урон со временем). Сильна в длинных тропах.",
+      baseCost: 110,
+      iconSeed: "fire",
+      stats: { dmg: 6, range: 125, rate: 0.75, projSpeed: 480, burn: 10 },
+      element: "fire",
+      unlock: () => true
+    },
+    arc: {
+      name: "Дуга-обелиск",
+      desc: "Иногда цепляет молнией дополнительную цель.",
+      baseCost: 140,
+      iconSeed: "arc",
+      stats: { dmg: 10, range: 135, rate: 1.05, projSpeed: 520 },
+      element: "arc",
+      unlock: () => true
+    },
+    cannon: {
+      name: "Гранит-пушка",
+      desc: "Медленнее, но бьёт по области. Усиливается через радиус взрыва.",
+      baseCost: 170,
+      iconSeed: "cannon",
+      stats: { dmg: 28, range: 125, rate: 1.55, projSpeed: 420, splash: 55 },
+      element: "physical",
+      unlock: () => true
+    },
+    prism: {
+      name: "Призма-луч",
+      desc: "Луч. Наращивает урон, пока держит цель. Отлична на элитах.",
+      baseCost: 210,
+      iconSeed: "prism",
+      stats: { dmg: 6, range: 145, rate: 0.12, projSpeed: 1e9, beam: true },
+      element: "arc",
+      unlock: () => true
+    },
+
+    // UNLOCKED BY SKILLS
+    sniper: {
+      name: "Снайпер-стела",
+      desc: "Очень дальнобойная. Большой разовый урон, медленная.",
+      baseCost: 240,
+      iconSeed: "sniper",
+      stats: { dmg: 52, range: 220, rate: 2.15, projSpeed: 760, pierce: 0 },
+      element: "physical",
+      unlock: () => owned("unlock_sniper")
+    },
+    poison: {
+      name: "Ядовитый тотем",
+      desc: "Яд (DOT) + лёгкое разъедание брони. Сильнее на длинных тропах.",
+      baseCost: 225,
+      iconSeed: "poison",
+      stats: { dmg: 7, range: 135, rate: 0.95, projSpeed: 500, poison: 9, shred: 0.06 },
+      element: "poison",
+      unlock: () => owned("unlock_poison")
+    },
+    banner: {
+      name: "Знамя-усилитель",
+      desc: "Поддержка: аура вокруг (урон/скорость) для соседних башен.",
+      baseCost: 190,
+      iconSeed: "banner",
+      stats: { dmg: 0, range: 120, rate: 999, projSpeed: 0, aura: { radius: 120, dmg: 0.06, speed: 0.04 } },
+      element: "support",
+      unlock: () => owned("unlock_banner")
+    }
+  };
+
+  function unlockedTowerKeys(){
+    return Object.keys(TOWER_TYPES).filter(k => TOWER_TYPES[k].unlock());
+  }
+
+  function towerCost(type){
+    const t = TOWER_TYPES[type];
+    const count = S.towers.filter(x=>x.type===type).length;
+    const scale = Math.pow(1.10, count);
+    return Math.floor(t.baseCost * scale * M.towerCostMult());
+  }
+
+  // ---------- Economy / upgrades ----------
+  function upgradeCost(key){
+    const lv = S.upgrades[key] || 0;
+    const base = {
+      mine: 80,
+      salvage: 90,
+      blueprint: 110,
+      alchemy: 120,
+      workshop: 80,
+      bounty: 70,
+    }[key] || 100;
+    return Math.floor(base * Math.pow(1.22, lv));
+  }
+
+  function gainGold(x){
+    if (x <= 0) return;
+    S.gold += x;
+    S.totalGoldEarned += x;
+  }
+  function spendGold(x){
+    if (x <= 0) return true;
+    if (S.gold + 1e-9 < x) return false;
+    S.gold -= x;
+    S.totalGoldSpent += x;
+    return true;
+  }
+  function gainEssence(x){
+    if (x <= 0) return;
+    const v = Math.floor(x * M.essenceMult());
+    S.essence += v;
+    S.totalEssenceEarned += v;
+  }
+
+  // ---------- Enemies / waves ----------
+  const enemies = [];
+  const projectiles = [];
+
+  function enemyTemplate(wave){
+    const map = currentMap();
+    const hp = (55 + wave*12 + Math.pow(wave, 1.35)*2.2) * (map.mod?.enemyHp || 1);
+    const spd = (52 + wave*0.55) * (map.mod?.enemySpd || 1);
+    const armor = Math.max(0, (wave-10) * 0.012);
+    return {hp, spd, armor};
+  }
+
+  function wavePlan(wave){
+    const count = Math.floor(12 + wave*1.8 + Math.pow(wave, 1.12)*0.9);
+    const eliteEvery = 7;
+    const hasElite = wave % eliteEvery === 0;
+    return {
+      count,
+      spawnInterval: Math.max(0.30, 0.75 - wave*0.01),
+      elite: hasElite ? {
+        every: Math.max(6, Math.floor(count/3)),
+        hpMult: 3.2,
+        spdMult: 0.82,
+        rewardMult: 2.4
+      } : null
+    };
+  }
+
+  function spawnEnemy(wave, isElite=false, eliteCfg=null){
+    const tpl = enemyTemplate(wave);
+    const e = {
+      t: 0,
+      x: 0, y: 0,
+      hpMax: tpl.hp * (isElite ? eliteCfg.hpMult : 1),
+      hp: tpl.hp * (isElite ? eliteCfg.hpMult : 1),
+      spd: tpl.spd * (isElite ? eliteCfg.spdMult : 1),
+      armor: tpl.armor,
+      armorShred: 0,
+      alive: true,
+      slow: 0,
+      burn: 0,
+      burnDps: 0,
+      poison: 0,
+      poisonDps: 0,
+      lastCrit: 0,
+      elite: isElite,
+      rewardMult: isElite ? eliteCfg.rewardMult : 1,
+    };
+    const p = pointAlongPath(0);
+    e.x = p.x; e.y = p.y;
+    enemies.push(e);
+  }
+
+  function startWave(){
+    if (S.waveInProgress) return;
+    if (S.baseHP <= 0) S.baseHP = S.baseHPMax;
+    S.waveInProgress = true;
+    S.waveTimer = 0;
+    S.spawnIndex = 0;
+    S.enemiesSpawned = 0;
+    toast("🌊 Волна началась", `Волна ${S.wave}. Карта: ${currentMap().name}`);
+  }
+
+  function finishWave(victory){
+    S.waveInProgress = false;
+    if (victory){
+      const baseGold = 18 + S.wave*4;
+      const baseEss = (S.wave % 2 === 0 ? 1 : 0) + (S.wave % 5 === 0 ? 2 : 0);
+      gainGold(baseGold * (1 + 0.04*prestigePower()));
+      gainEssence(baseEss);
+
+      // SP bank
+      let sp = 0;
+      if (S.wave % 3 === 0) sp += 1;
+      if (S.wave % 10 === 0) sp += 2;
+      if (S.wave % 25 === 0) sp += 3;
+      sp = Math.floor(sp * M.researchGainMult());
+      if (sp > 0){
+        S.skillPointsBank += sp;
+        toast("📜 Очки навыков", `В банк: +${sp}. Нажми «Забрать очки».`);
+      }
+
+      // map unlock hint
+      for (const mid of Object.keys(MAPS)){
+        const m = MAPS[mid];
+        if (!owned("unlock_map_"+mid) && (S.bestWave < m.unlockWave) && (S.wave+1) === m.unlockWave){
+          toast("🗺️ Новая карта скоро", `После волны ${m.unlockWave} откроется: ${m.name}.`);
+        }
+      }
+
+      S.wave++;
+      S.bestWave = Math.max(S.bestWave, S.wave);
+    } else {
+      toast("💥 Поражение", "База разрушена. Волна откатилась на 1.");
+      S.baseHP = S.baseHPMax;
+      S.wave = Math.max(1, S.wave - 1);
+    }
+  }
+
+  // ---------- Skills: buy / build tree ----------
+  function canBuySkill(id){
+    const s = SKILL_BY_ID.get(id);
+    if (!s) return false;
+    if (owned(id)) return false;
+    if (S.skillPoints < s.cost) return false;
+    const req = s.req || [];
+    return req.every(r => owned(r));
+  }
+  function buySkill(id){
+    if (!canBuySkill(id)) return false;
+    const s = SKILL_BY_ID.get(id);
+    S.skillPoints -= s.cost;
+    S.skillsOwned[id] = true;
+    toast("✅ Навык куплен", `${s.name} (−${s.cost} SP)`);
+    recomputeDerived();
+    applyMapBackground();
+    renderAll();
+    return true;
+  }
+
+  function buildSkillTree(){
+    SKILLS.length = 0; SKILL_BY_ID.clear(); TAG_TO_IDS.clear();
+
+    // Roots
+    addSkill({id:"eco_0",  name:"Золотая жила",   desc:"+6% пассивного золота/с (стек)", cost:1, cat:"eco",  tags:["eco_income"], req:[]});
+    addSkill({id:"war_0",  name:"Калибровка",     desc:"+5% урона башен (стек)",         cost:1, cat:"war",  tags:["war_dmg"],    req:[]});
+    addSkill({id:"elem_0", name:"Рунная искра",   desc:"+3% мастерства стихий (стек)",  cost:1, cat:"elem", tags:["elem_mastery"],req:[]});
+    addSkill({id:"util_0", name:"Полевой штаб",   desc:"+10 к макс. HP базы (стек)",    cost:1, cat:"util", tags:["util_basehp"], req:[]});
+
+    // Economy tiers
+    const ecoTiers = [
+      {id:"eco_1a", name:"Бонус за убийства I", desc:"+2% золота за киллы", cost:1, tags:["eco_bounty"], req:["eco_0"]},
+      {id:"eco_1b", name:"Скидки на чертежи I", desc:"−1% стоимость башен", cost:1, tags:["eco_cost"],   req:["eco_0"]},
+      {id:"eco_1c", name:"Дистилляция I",       desc:"+5% эссенции",        cost:1, tags:["eco_essence"],req:["eco_0"]},
+
+      {id:"eco_2a", name:"Золотая жила II",     desc:"+6% пассивного золота/с", cost:2, tags:["eco_income"], req:["eco_1a"]},
+      {id:"eco_2b", name:"Скидки II",           desc:"−1% стоимость башен",      cost:2, tags:["eco_cost"],   req:["eco_1b"]},
+      {id:"eco_2c", name:"Дистилляция II",      desc:"+5% эссенции",             cost:2, tags:["eco_essence"],req:["eco_1c"]},
+
+      {id:"eco_3a", name:"Бонус за убийства II",desc:"+2% золота за киллы", cost:3, tags:["eco_bounty"], req:["eco_2a"]},
+      {id:"eco_3b", name:"Скидки III",          desc:"−1% стоимость башен",  cost:3, tags:["eco_cost"],   req:["eco_2b"]},
+      {id:"eco_3c", name:"Золотая жила III",    desc:"+6% пассивного золота/с", cost:3, tags:["eco_income"], req:["eco_2c"]},
+
+      {id:"eco_4a", name:"Бонус за убийства III",desc:"+2% золота за киллы", cost:4, tags:["eco_bounty"], req:["eco_3a"]},
+      {id:"eco_4b", name:"Дистилляция III",      desc:"+5% эссенции",        cost:4, tags:["eco_essence"],req:["eco_3c"]},
+      {id:"eco_4c", name:"Скидки IV",            desc:"−1% стоимость башен",  cost:4, tags:["eco_cost"],   req:["eco_3b"]},
+
+      {id:"eco_5a", name:"Золотая жила IV",     desc:"+6% пассивного золота/с", cost:5, tags:["eco_income"], req:["eco_4a"]},
+      {id:"eco_5b", name:"Скидки V",           desc:"−1% стоимость башен",      cost:5, tags:["eco_cost"],   req:["eco_4c"]},
+      {id:"eco_5c", name:"Дистилляция IV",      desc:"+5% эссенции",             cost:5, tags:["eco_essence"],req:["eco_4b"]},
+    ];
+    ecoTiers.forEach(s => addSkill({...s, cat:"eco"}));
+
+    // War tiers
+    const warNodes = [
+      {id:"war_1a", name:"Дальнобойность I", desc:"+3% дальности", cost:1, tags:["war_range"], req:["war_0"]},
+      {id:"war_1b", name:"Скорострельность I", desc:"+3% скорости атаки", cost:1, tags:["war_speed"], req:["war_0"]},
+      {id:"war_1c", name:"Криты I", desc:"+2% крит. ветка", cost:1, tags:["war_crit"], req:["war_0"]},
+
+      {id:"war_2a", name:"Калибровка II", desc:"+5% урона", cost:2, tags:["war_dmg"], req:["war_1a"]},
+      {id:"war_2b", name:"Дальнобойность II", desc:"+3% дальности", cost:2, tags:["war_range"], req:["war_1b"]},
+      {id:"war_2c", name:"Скорострельность II", desc:"+3% скорости атаки", cost:2, tags:["war_speed"], req:["war_1c"]},
+
+      {id:"war_3a", name:"Криты II", desc:"+2% крит. ветка", cost:3, tags:["war_crit"], req:["war_2a"]},
+      {id:"war_3b", name:"Калибровка III", desc:"+5% урона", cost:3, tags:["war_dmg"], req:["war_2b"]},
+      {id:"war_3c", name:"Скорострельность III", desc:"+3% скорости атаки", cost:3, tags:["war_speed"], req:["war_2c"]},
+
+      {id:"war_4a", name:"Дальнобойность III", desc:"+3% дальности", cost:4, tags:["war_range"], req:["war_3b"]},
+      {id:"war_4b", name:"Калибровка IV", desc:"+5% урона", cost:4, tags:["war_dmg"], req:["war_3c"]},
+      {id:"war_4c", name:"Криты III", desc:"+2% крит. ветка", cost:4, tags:["war_crit"], req:["war_3a"]},
+    ];
+    warNodes.forEach(s => addSkill({...s, cat:"war"}));
+
+    // Elemental tiers
+    const elemNodes = [
+      {id:"elem_1a", name:"Холод I", desc:"Сильнее замедление", cost:1, tags:["mech_slow"], req:["elem_0"]},
+      {id:"elem_1b", name:"Огонь I", desc:"Дольше горение", cost:1, tags:["mech_burn"], req:["elem_0"]},
+      {id:"elem_1c", name:"Дуга I", desc:"Дальше цепь молнии", cost:1, tags:["mech_chainrange"], req:["elem_0"]},
+
+      {id:"elem_2a", name:"Мастерство I", desc:"+3% мастерства стихий", cost:2, tags:["elem_mastery"], req:["elem_1a"]},
+      {id:"elem_2b", name:"Холод II", desc:"Сильнее замедление", cost:2, tags:["mech_slow"], req:["elem_1b"]},
+      {id:"elem_2c", name:"Огонь II", desc:"Дольше горение", cost:2, tags:["mech_burn"], req:["elem_1c"]},
+
+      {id:"elem_3a", name:"Дуга II", desc:"Дальше цепь молнии", cost:3, tags:["mech_chainrange"], req:["elem_2a"]},
+      {id:"elem_3b", name:"Мастерство II", desc:"+3% мастерства стихий", cost:3, tags:["elem_mastery"], req:["elem_2b"]},
+      {id:"elem_3c", name:"Огонь III", desc:"Дольше горение", cost:3, tags:["mech_burn"], req:["elem_2c"]},
+
+      {id:"elem_4a", name:"Холод III", desc:"Сильнее замедление", cost:4, tags:["mech_slow"], req:["elem_3a"]},
+      {id:"elem_4b", name:"Дуга III", desc:"Дальше цепь молнии", cost:4, tags:["mech_chainrange"], req:["elem_3b"]},
+      {id:"elem_4c", name:"Мастерство III", desc:"+3% мастерства стихий", cost:4, tags:["elem_mastery"], req:["elem_3c"]},
+    ];
+    elemNodes.forEach(s => addSkill({...s, cat:"elem"}));
+
+    // Utility tiers
+    const utilNodes = [
+      {id:"util_1a", name:"Лаборатория I", desc:"+10% к получению SP", cost:1, tags:["util_research"], req:["util_0"]},
+      {id:"util_1b", name:"Сбор лома I", desc:"+1% возврата при продаже", cost:1, tags:["util_refund"], req:["util_0"]},
+      {id:"util_1c", name:"Укрепления I", desc:"+10 к макс. HP базы", cost:1, tags:["util_basehp"], req:["util_0"]},
+
+      {id:"util_2a", name:"Лаборатория II", desc:"+10% к SP", cost:2, tags:["util_research"], req:["util_1a"]},
+      {id:"util_2b", name:"Сбор лома II", desc:"+1% возврата", cost:2, tags:["util_refund"], req:["util_1b"]},
+      {id:"util_2c", name:"Укрепления II", desc:"+10 к макс. HP базы", cost:2, tags:["util_basehp"], req:["util_1c"]},
+
+      {id:"util_3a", name:"Лаборатория III", desc:"+10% к SP", cost:3, tags:["util_research"], req:["util_2a"]},
+      {id:"util_3b", name:"Сбор лома III", desc:"+1% возврата", cost:3, tags:["util_refund"], req:["util_2b"]},
+      {id:"util_3c", name:"Укрепления III", desc:"+10 к макс. HP базы", cost:3, tags:["util_basehp"], req:["util_2c"]},
+    ];
+    utilNodes.forEach(s => addSkill({...s, cat:"util"}));
+
+    // Unique mechanics branch (big, but cheap early)
+    // - tower cap
+    addSkill({id:"mech_cap_1", name:"Штат строителей I", desc:"+2 к лимиту башен", cost:1, cat:"util", tags:["mech_towercap"], req:["util_1a"]});
+    addSkill({id:"mech_cap_2", name:"Штат строителей II", desc:"+2 к лимиту башен", cost:2, cat:"util", tags:["mech_towercap"], req:["mech_cap_1"]});
+    addSkill({id:"mech_cap_3", name:"Штат строителей III", desc:"+2 к лимиту башен", cost:3, cat:"util", tags:["mech_towercap"], req:["mech_cap_2"]});
+    addSkill({id:"mech_cap_4", name:"Штат строителей IV", desc:"+2 к лимиту башен", cost:4, cat:"util", tags:["mech_towercap"], req:["mech_cap_3"]});
+    addSkill({id:"mech_cap_5", name:"Штат строителей V", desc:"+2 к лимиту башен", cost:5, cat:"util", tags:["mech_towercap"], req:["mech_cap_4"]});
+
+    // - pierce
+    addSkill({id:"mech_pierce_1", name:"Сквозные болты I", desc:"+1 пробивание снарядов (для снарядных башен)", cost:1, cat:"war", tags:["mech_pierce"], req:["war_1a"]});
+    addSkill({id:"mech_pierce_2", name:"Сквозные болты II", desc:"+1 пробивание", cost:2, cat:"war", tags:["mech_pierce"], req:["mech_pierce_1"]});
+    addSkill({id:"mech_pierce_3", name:"Сквозные болты III", desc:"+1 пробивание", cost:3, cat:"war", tags:["mech_pierce"], req:["mech_pierce_2"]});
+    addSkill({id:"mech_pierce_4", name:"Сквозные болты IV", desc:"+1 пробивание", cost:4, cat:"war", tags:["mech_pierce"], req:["mech_pierce_3"]});
+
+    // - splash radius
+    addSkill({id:"mech_splash_1", name:"Расширенный взрыв I", desc:"+8% радиус AOE", cost:1, cat:"war", tags:["mech_splash"], req:["war_2a"]});
+    addSkill({id:"mech_splash_2", name:"Расширенный взрыв II", desc:"+8% радиус AOE", cost:2, cat:"war", tags:["mech_splash"], req:["mech_splash_1"]});
+    addSkill({id:"mech_splash_3", name:"Расширенный взрыв III", desc:"+8% радиус AOE", cost:3, cat:"war", tags:["mech_splash"], req:["mech_splash_2"]});
+
+    // - poison mechanics (unlocks + duration)
+    addSkill({id:"unlock_poison", name:"Открыть: Ядовитый тотем", desc:"Новая башня (яд + разъедание брони)", cost:4, cat:"elem", tags:["unlock_poison"], req:["elem_2a"]});
+    addSkill({id:"mech_poison_1", name:"Вязкий яд I", desc:"+12% длительность яда", cost:2, cat:"elem", tags:["mech_poison"], req:["unlock_poison"]});
+    addSkill({id:"mech_poison_2", name:"Вязкий яд II", desc:"+12% длительность яда", cost:3, cat:"elem", tags:["mech_poison"], req:["mech_poison_1"]});
+    addSkill({id:"mech_poison_3", name:"Вязкий яд III", desc:"+12% длительность яда", cost:4, cat:"elem", tags:["mech_poison"], req:["mech_poison_2"]});
+
+    // - sniper unlock
+    addSkill({id:"unlock_sniper", name:"Открыть: Снайпер-стела", desc:"Новая башня (дальнобой + разовый урон)", cost:4, cat:"war", tags:["unlock_sniper"], req:["war_3b"]});
+
+    // - banner unlock
+    addSkill({id:"unlock_banner", name:"Открыть: Знамя-усилитель", desc:"Новая поддержка (аура для соседних башен)", cost:4, cat:"util", tags:["unlock_banner"], req:["util_2b"]});
+
+    // - start gold nodes
+    addSkill({id:"mech_start_1", name:"Пайки и аванс I", desc:"+25 стартового золота", cost:1, cat:"eco", tags:["mech_startgold"], req:["eco_1a"]});
+    addSkill({id:"mech_start_2", name:"Пайки и аванс II", desc:"+25 стартового золота", cost:2, cat:"eco", tags:["mech_startgold"], req:["mech_start_1"]});
+    addSkill({id:"mech_start_3", name:"Пайки и аванс III", desc:"+25 стартового золота", cost:3, cat:"eco", tags:["mech_startgold"], req:["mech_start_2"]});
+    addSkill({id:"mech_start_4", name:"Пайки и аванс IV", desc:"+25 стартового золота", cost:4, cat:"eco", tags:["mech_startgold"], req:["mech_start_3"]});
+
+    // Map unlock nodes (optional; карты и так откроются по волнам, но можно раньше)
+    addSkill({id:"unlock_map_fjord",  name:"Карта: Фьорд стужи (раньше)", desc:"Открывает карту без требования по волне", cost:3, cat:"util", tags:["unlock_map"], req:["util_1a"]});
+    addSkill({id:"unlock_map_spiral", name:"Карта: Алый спиральник (раньше)", desc:"Открывает карту без требования по волне", cost:5, cat:"util", tags:["unlock_map"], req:["unlock_map_fjord"]});
+    addSkill({id:"unlock_map_bridges",name:"Карта: Двойные мосты (раньше)", desc:"Открывает карту без требования по волне", cost:6, cat:"util", tags:["unlock_map"], req:["unlock_map_spiral"]});
+
+    // Long-tail sets (как раньше, чтобы “хватило на 3 часа”)
+    const sets = [
+      {prefix:"ecoX", cat:"eco", baseReq:"eco_5a", names:["Купец","Банкир","Казначей","Инвестор","Аудитор","Магнат"], tag:"eco_income", desc:"+6% пассивного золота/с", startCost:6},
+      {prefix:"warX", cat:"war", baseReq:"war_4b", names:["Стрелок","Снайпер","Тактик","Каратель","Ветеран","Маэстро"], tag:"war_dmg", desc:"+5% урона башен", startCost:6},
+      {prefix:"rngX", cat:"war", baseReq:"war_4a", names:["Сектор","Периметр","Око","Линза","Зенит","Орбита"], tag:"war_range", desc:"+3% дальности", startCost:6},
+      {prefix:"spdX", cat:"war", baseReq:"war_4c", names:["Ритм","Темп","Разгон","Натиск","Ускорение","Форсаж"], tag:"war_speed", desc:"+3% скорости атаки", startCost:6},
+      {prefix:"crtX", cat:"war", baseReq:"war_4c", names:["Удача","Точность","Слабое место","Разрыв","Кровопуск","Фатум"], tag:"war_crit", desc:"+2% крит. ветка", startCost:6},
+      {prefix:"mstX", cat:"elem", baseReq:"elem_4c", names:["Печать","Символ","Глиф","Руна","Кодекс","Арканум"], tag:"elem_mastery", desc:"+3% мастерства стихий", startCost:6},
+      {prefix:"utlX", cat:"util", baseReq:"util_3c", names:["Бастион","Казарма","Медпункт","Сапёры","Стража","Цитадель"], tag:"util_basehp", desc:"+10 к макс. HP базы", startCost:6},
+      {prefix:"refX", cat:"util", baseReq:"util_3b", names:["Разборка","Сортировка","Переплавка","Рециклинг","Восстановление","Регенерация"], tag:"util_refund", desc:"+1% возврата при продаже", startCost:6},
+      {prefix:"resX", cat:"util", baseReq:"util_3a", names:["Стажёр","Инженер","Исследователь","Архивариус","Профессор","Оракул"], tag:"util_research", desc:"+10% к SP", startCost:6},
+      {prefix:"ecoC", cat:"eco", baseReq:"eco_5b", names:["Скобяник","Кладовщик","Логист","Сметчик","Конструктор","Архитектор"], tag:"eco_cost", desc:"−1% стоимость башен", startCost:6},
+      {prefix:"ecoE", cat:"eco", baseReq:"eco_5c", names:["Колба","Реторта","Вакуум","Катализ","Эликсир","Философ"], tag:"eco_essence", desc:"+5% эссенции", startCost:6},
+      {prefix:"ecoB", cat:"eco", baseReq:"eco_5a", names:["Охотник","Сборщик","Штрафбат","Наёмник","Палач","Ликвидатор"], tag:"eco_bounty", desc:"+2% золота за киллы", startCost:6},
+    ];
+    for (const set of sets){
+      let prev = set.baseReq;
+      for (let i=0;i<set.names.length;i++){
+        addSkill({
+          id: `${set.prefix}_${i+1}`,
+          name: set.names[i],
+          desc: set.desc,
+          cost: set.startCost + i,
+          cat: set.cat,
+          tags:[set.tag],
+          req:[prev]
+        });
+        prev = `${set.prefix}_${i+1}`;
+      }
+    }
+
+    // Junctions
+    const junctions = [
+      {id:"j_1", name:"Синергия: Кровь и Золото", desc:"+5% урона (требует экономику и бой)", cost:10, cat:"war", tags:["war_dmg"], req:["ecoX_3","warX_3"]},
+      {id:"j_2", name:"Синергия: Холодный Расчёт", desc:"+6% дохода (экономика + лёд)", cost:10, cat:"eco", tags:["eco_income"], req:["ecoX_3","elem_4a"]},
+      {id:"j_3", name:"Синергия: Искоренение", desc:"+2% крит. ветка (огонь + крит)", cost:10, cat:"war", tags:["war_crit"], req:["elem_4c","crtX_3"]},
+      {id:"j_4", name:"Синергия: Периметр Грозы", desc:"+3% дальности (дуга + дальность)", cost:10, cat:"war", tags:["war_range"], req:["elem_4b","rngX_3"]},
+      {id:"j_5", name:"Синергия: Архив Стража", desc:"+10% SP (утилити + исследования)", cost:10, cat:"util", tags:["util_research"], req:["resX_3","utlX_3"]},
+      {id:"j_6", name:"Синергия: Экономия Материалов", desc:"−1% стоимость (рефанд + скидки)", cost:10, cat:"eco", tags:["eco_cost"], req:["refX_3","ecoC_3"]},
+    ];
+    junctions.forEach(addSkill);
+
+    // Total now is comfortably 120+ (≈150+).
+  }
+
+  // ---------- Recompute derived ----------
+  function recomputeDerived(){
+    S.baseHPMax = M.baseHPMax();
+    S.baseHP = clamp(S.baseHP, 0, S.baseHPMax);
+  }
+
+  // ---------- Bootstrap a run (starting gold depends on skills/prestige) ----------
+  function startingGold(){
+    let g = 120;
+    g += 25 * M.startGoldBonus();
+    g *= (1 + 0.10 * prestigePower());
+    return Math.floor(g);
+  }
+  function bootstrapNewRun(){
+    S.gold = startingGold();
+    S.essence = 0;
+    S.wave = 1;
+    S.waveInProgress = false;
+    S.waveTimer = 0;
+    S.spawnIndex = 0;
+    S.enemiesSpawned = 0;
+    S.towers = [];
+    S.selectedTowerId = null;
+    S.baseHPMax = M.baseHPMax();
+    S.baseHP = S.baseHPMax;
+    applyMapBackground();
+  }
+
+  // ---------- Placement ----------
+  const GRID = 40;
+  function snapToGrid(x,y){ return {gx: Math.floor(x/GRID), gy: Math.floor(y/GRID)}; }
+  function gridToCenter(gx,gy){ return {x: gx*GRID + GRID/2, y: gy*GRID + GRID/2}; }
+
+  function isNearPath(x,y){
+    const pts = getPathPoints();
+    const PW = currentMap().pathWidth || 30;
+    for (let i=0;i<pts.length-1;i++){
+      const a=pts[i], b=pts[i+1];
+      const vx = b.x-a.x, vy=b.y-a.y;
+      const wx = x-a.x, wy=y-a.y;
+      const c1 = vx*wx + vy*wy;
+      const c2 = vx*vx + vy*vy;
+      let t = c2<=0 ? 0 : c1/c2;
+      t = clamp(t,0,1);
+      const px = a.x + vx*t, py=a.y + vy*t;
+      if (dist(x,y,px,py) < PW/2 + 16) return true;
+    }
+    return false;
+  }
+
+  function towerAtGrid(gx,gy){
+    return S.towers.find(t=>t.gx===gx && t.gy===gy) || null;
+  }
+
+  function withinTowerCap(){
+    return S.towers.length < M.towerCap();
+  }
+
+  function placeTower(type, gx, gy){
+    const pos = gridToCenter(gx,gy);
+    if (gx<0||gy<0||pos.x>W||pos.y>H) return false;
+    if (!withinTowerCap()){ toast("⛔ Лимит башен", `Нужно увеличить лимит в дереве (сейчас ${M.towerCap()}).`); return false; }
+    if (isNearPath(pos.x,pos.y)) { toast("⛔ Нельзя", "Слишком близко к тропе."); return false; }
+    if (towerAtGrid(gx,gy)) { toast("⛔ Занято", "В этой клетке уже стоит башня."); return false; }
+    const cost = towerCost(type);
+    if (!spendGold(cost)) { toast("💸 Не хватает золота", `Нужно: ${cost}`); return false; }
+
+    const id = "t_" + Math.random().toString(16).slice(2);
+    S.towers.push({
+      id, type, gx, gy,
+      level: 1,
+      cd: 0,
+      beamLock: null,
+      beamRamp: 0,
+    });
+    toast("🏗️ Построено", `${TOWER_TYPES[type].name} (−${cost}💰)`);
+    return true;
+  }
+
+  function sellTower(id){
+    const idx = S.towers.findIndex(t=>t.id===id);
+    if (idx<0) return false;
+    const t = S.towers[idx];
+    const baseCost = towerCost(t.type);
+    const refund = Math.floor(baseCost * M.salvageRefund());
+    S.towers.splice(idx,1);
+    gainGold(refund);
+    toast("🧰 Продано", `Возврат: +${refund}💰`);
+    if (S.selectedTowerId === id) S.selectedTowerId = null;
+    return true;
+  }
+
+  // ---------- Combat core ----------
+  function applyDamage(enemy, dmg, element){
+    if (!enemy.alive) return 0;
+    let out = dmg;
+
+    // armor
+    const armor = clamp(enemy.armor - (enemy.armorShred||0), 0, 0.75);
+    if (element === "physical"){
+      out *= (1 - armor);
+    }
+
+    // crit
+    const cc = M.critChance();
+    if (Math.random() < cc){
+      out *= M.critMult();
+      enemy.lastCrit = 0.25;
+    }
+
+    out = Math.max(0.5, out);
+    enemy.hp -= out;
+    S.totalDamage += out;
+    if (enemy.hp <= 0){
+      enemy.alive = false;
+    }
+    return out;
+  }
+
+  function chainZap(primary, dmg){
+    const baseRange = 110;
+    const r = baseRange * (1 + 0.10 * M.chainRangeBonus());
+    let best=null, bestD=1e9;
+    for (const e of enemies){
+      if (!e.alive || e===primary) continue;
+      const d = dist(primary.x,primary.y,e.x,e.y);
+      if (d < r && d < bestD){
+        bestD = d; best = e;
+      }
+    }
+    if (best) applyDamage(best, dmg, "arc");
+  }
+
+  // aura buffs from banner towers
+  function auraBuffForTower(tower){
+    let dmg = 0;
+    let speed = 0;
+    const {x,y} = gridToCenter(tower.gx,tower.gy);
+    for (const b of S.towers){
+      if (b.type !== "banner") continue;
+      if (b.id === tower.id) continue;
+      const s = TOWER_TYPES.banner.stats.aura;
+      const p = gridToCenter(b.gx,b.gy);
+      if (dist(x,y,p.x,p.y) <= s.radius){
+        dmg += s.dmg;
+        speed += s.speed;
+      }
+    }
+    // soft cap stacking
+    dmg = Math.min(dmg, 0.24);
+    speed = Math.min(speed, 0.18);
+    return {dmg, speed};
+  }
+
+  function towerStats(tower){
+    const base = TOWER_TYPES[tower.type];
+    const s = base.stats;
+    const lvl = tower.level;
+
+    const aura = (tower.type !== "banner") ? auraBuffForTower(tower) : {dmg:0,speed:0};
+
+    const dmgBase = s.dmg * (1 + 0.12*(lvl-1));
+    const dmg = dmgBase * M.towerDamageMult() * (1 + aura.dmg);
+
+    const range = (s.range || 0) * M.towerRangeMult();
+    const rate = (s.rate || 1) / (M.towerFireRateMult() * (1 + aura.speed));
+
+    // mechanics applied by tree
+    let pierce = (s.pierce||0);
+    if (!s.beam && tower.type !== "cannon" && tower.type !== "banner"){
+      pierce += M.pierceBonus();
+    }
+    let splash = (s.splash||0);
+    if (splash > 0){
+      splash *= (1 + 0.08*M.splashBonus());
+    }
+
+    return {...s, dmg, range, rate, pierce, splash};
+  }
+
+  function findTarget(tx,ty,range){
+    let best = null;
+    let bestProgress = -1;
+    for (const e of enemies){
+      if (!e.alive) continue;
+      if (dist(tx,ty,e.x,e.y) > range) continue;
+      if (e.t > bestProgress){
+        bestProgress = e.t;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  function findNextPierceTarget(fromX,fromY, avoidEnemy){
+    let best=null, bestD=1e9;
+    for (const e of enemies){
+      if (!e.alive || e===avoidEnemy) continue;
+      const d = dist(fromX,fromY,e.x,e.y);
+      if (d < 80 && d < bestD){
+        bestD = d; best = e;
+      }
+    }
+    return best;
+  }
+
+  function fireProjectile(fromX,fromY,toEnemy, stats, type){
+    const element = TOWER_TYPES[type].element;
+    projectiles.push({
+      x: fromX, y: fromY,
+      spd: stats.projSpeed || 500,
+      dmg: stats.dmg,
+      element,
+      target: toEnemy,
+      alive: true,
+      pierce: stats.pierce || 0,
+      splash: stats.splash || 0,
+      slow: stats.slow || 0,
+      burn: stats.burn || 0,
+      poison: stats.poison || 0,
+      shred: stats.shred || 0,
+    });
+  }
+
+  // ---------- UI ----------
+  const leftContent = document.getElementById("leftContent");
+  const rightContent = document.getElementById("rightContent");
+
+  let leftTab = "battle";
+  let rightTab = "tree";
+  let treeFilter = "all";
+  let treeSearch = "";
+  const buildMode = { selectedType: "bolt" };
+
+  function setLeftTab(t){
+    leftTab = t;
+    document.querySelectorAll("#leftTabs .tab").forEach(el=>{
+      el.classList.toggle("active", el.dataset.tab===t);
+    });
+    renderLeft();
+  }
+  function setRightTab(t){
+    rightTab = t;
+    document.querySelectorAll("#rightTabs .tab").forEach(el=>{
+      el.classList.toggle("active", el.dataset.tab===t);
+    });
+    renderRight();
+  }
+
+  function renderHud(){
+    document.getElementById("uiGold").textContent = fmt(S.gold);
+    document.getElementById("uiEssence").textContent = fmt(S.essence);
+    document.getElementById("uiResearch").textContent = fmt(S.skillPoints);
+    document.getElementById("uiSP").textContent = fmt(S.skillPoints);
+    document.getElementById("uiSPBank").textContent = fmt(S.skillPointsBank);
+    document.getElementById("uiSigils").textContent = fmt(S.prestige.sigils||0);
+
+    document.getElementById("uiWave").textContent = fmt(S.wave);
+    document.getElementById("uiHP").textContent = `${Math.floor(S.baseHP)}/${Math.floor(S.baseHPMax)}`;
+    document.getElementById("uiKills").textContent = fmt(S.kills);
+    document.getElementById("uiCap").textContent = `${S.towers.length}/${M.towerCap()}`;
+
+    document.getElementById("uiMap").textContent = currentMap().name;
+
+    document.getElementById("uiMode").textContent = buildMode.selectedType ? `строю: ${TOWER_TYPES[buildMode.selectedType].name}` : "постройка";
+    const sel = S.towers.find(t=>t.id===S.selectedTowerId);
+    document.getElementById("uiSelected").textContent = sel ? TOWER_TYPES[sel.type].name + ` (ур.${sel.level})` : "нет";
+
+    const income = M.passiveGoldPerSec();
+    document.getElementById("uiIncome").textContent = fmt(income);
+
+    document.getElementById("btnAuto").textContent = `Авто: ${S.autoWave ? "вкл" : "выкл"}`;
+    document.getElementById("btnSpeed").textContent = `Скорость ×${S.speed}`;
+
+    document.getElementById("uiPrestigeBonus").textContent = `×${prestigeMult().toFixed(2)}`;
+  }
+
+  function renderAll(){
+    renderHud();
+    renderLeft();
+    renderRight();
+  }
+
+  // ---------- Left render ----------
+  function renderTowerDetails(tower){
+    const base = TOWER_TYPES[tower.type];
+    const st = towerStats(tower);
+    const nextLvl = tower.level + 1;
+    const essCost = Math.floor(3 + Math.pow(tower.level, 1.18) * 2.6);
+    const can = S.essence >= essCost;
+
+    const extra = [];
+    if (st.pierce) extra.push(`Пробивание: ${st.pierce}`);
+    if (st.splash) extra.push(`AOE: ${Math.floor(st.splash)}`);
+    if (st.burn) extra.push(`Горение: ${st.burn}`);
+    if (st.poison) extra.push(`Яд: ${st.poison}`);
+
+    return `
+      <div class="panel" style="margin-top:10px">
+        <h3>Выбранная башня <span class="tiny">${base.name} • ур. ${tower.level}</span></h3>
+        <div class="grid2">
+          <div class="panel">
+            <h3>Параметры</h3>
+            <div class="kv"><span>Урон</span><b>${fmt(st.dmg)}</b></div>
+            <div class="kv"><span>Дальность</span><b>${fmt(st.range)}</b></div>
+            <div class="kv"><span>Скорость атаки</span><b>${(1/st.rate).toFixed(2)}/с</b></div>
+            <div class="kv"><span>Стихия</span><b>${base.element}</b></div>
+            ${extra.length ? `<div class="hr"></div><div class="muted">${extra.join(" • ")}</div>` : ""}
+          </div>
+          <div class="panel">
+            <h3>Апгрейд</h3>
+            <div class="muted">Уровни усиливают статы мягко (цены не “космос”).</div>
+            <div class="hr"></div>
+            <div class="kv"><span>Цена</span><b>${essCost}🧪</b></div>
+            <button class="btn ${can?"primary":""}" data-tup="${tower.id}" style="margin-top:8px">Улучшить до ур.${nextLvl}</button>
+            <button class="btn bad" data-tsell="${tower.id}" style="margin-top:8px">Продать (возврат ${Math.floor(towerCost(tower.type)*M.salvageRefund())}💰)</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderLeft(){
+    if (leftTab === "battle"){
+      leftContent.innerHTML = `
+        <div class="panel">
+          <h3>Бой <span class="tiny">${S.waveInProgress ? "идёт" : "ожидание"} • карта: ${currentMap().name}</span></h3>
+          <div class="muted">
+            Поставь башни вне дороги. ПКМ по башне — продать. Лимит башен увеличивается в дереве.
+          </div>
+          <div class="hr"></div>
+          <div class="grid2">
+            <div class="panel">
+              <h3>Ресурсы</h3>
+              <div class="kv"><span>💰 Золото</span><b>${fmt(S.gold)}</b></div>
+              <div class="kv"><span>🧪 Эссенция</span><b>${fmt(S.essence)}</b></div>
+              <div class="kv"><span>✨ Символы (престиж)</span><b>${fmt(S.prestige.sigils||0)}</b></div>
+              <div class="hr"></div>
+              <div class="muted">Пассивный доход и престиж держат темп без “стен”.</div>
+            </div>
+            <div class="panel">
+              <h3>Статус</h3>
+              <div class="kv"><span>❤️ База</span><b>${Math.floor(S.baseHP)}/${Math.floor(S.baseHPMax)}</b></div>
+              <div class="kv"><span>🏰 Башни</span><b>${S.towers.length}/${M.towerCap()}</b></div>
+              <div class="kv"><span>🌊 Лучшая волна</span><b>${fmt(S.bestWave)}</b></div>
+              <div class="hr"></div>
+              <div class="hint">
+                Быстрый старт: Болт×2 + Лёд×1 → Пушка → потом Призма/Дуга.  
+                Для длинных карт: Огонь/Яд.
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      const sel = S.towers.find(t=>t.id===S.selectedTowerId);
+      if (sel){
+        leftContent.insertAdjacentHTML("beforeend", renderTowerDetails(sel));
+        const upBtn = leftContent.querySelector(`[data-tup="${sel.id}"]`);
+        const sellBtn = leftContent.querySelector(`[data-tsell="${sel.id}"]`);
+        if (upBtn){
+          upBtn.addEventListener("click", ()=>{
+            const t = S.towers.find(x=>x.id===sel.id);
+            if (!t) return;
+            const cost = Math.floor(3 + Math.pow(t.level, 1.18) * 2.6);
+            if (S.essence < cost){ toast("🧪 Мало эссенции", `Нужно: ${cost}`); return; }
+            S.essence -= cost;
+            t.level++;
+            toast("✨ Улучшено", `${TOWER_TYPES[t.type].name} → ур.${t.level}`);
+            renderAll();
+          });
+        }
+        if (sellBtn){
+          sellBtn.addEventListener("click", ()=>{
+            sellTower(sel.id);
+            renderAll();
+          });
+        }
+      }
+    }
+
+    if (leftTab === "towers"){
+      const keys = Object.keys(TOWER_TYPES);
+      const towerCards = keys.map(k=>{
+        const t = TOWER_TYPES[k];
+        const unlocked = t.unlock();
+        const cost = towerCost(k);
+        const affordable = S.gold >= cost;
+        const label = unlocked ? `${cost}💰` : `🔒 навык`;
+        const btnText = unlocked ? "Выбрать" : "Закрыто";
+        return `
+          <div class="item" style="${unlocked?"":"opacity:.65"}">
+            <div class="icon"><img alt="" src="${svgIcon("tower_"+t.iconSeed, 64)}" width="42" height="42"></div>
+            <div class="meta">
+              <b>${t.name}</b>
+              <span>${t.desc}</span>
+              <div class="kv" style="margin-top:6px">
+                <span>Цена</span><b style="color:var(--gold)">${label}</b>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn ${unlocked && affordable ? "primary":""}" data-buytower="${k}" ${unlocked?"":"disabled"}>
+                ${btnText}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      leftContent.innerHTML = `
+        <div class="panel">
+          <h3>Магазин башен <span class="tiny">выбирай и ставь на поле</span></h3>
+          <div class="muted">Новые башни открываются в дереве: Яд, Снайпер, Знамя.</div>
+          <div class="hr"></div>
+          <div class="list">${towerCards}</div>
+        </div>
+      `;
+
+      leftContent.querySelectorAll("[data-buytower]").forEach(btn=>{
+        btn.addEventListener("click", ()=>{
+          buildMode.selectedType = btn.dataset.buytower;
+          toast("🧱 Режим постройки", `Выбрана: ${TOWER_TYPES[buildMode.selectedType].name}. Кликни по полю.`);
+          renderHud();
+        });
+      });
+    }
+
+    if (leftTab === "upgrades"){
+      const U = [
+        {k:"mine", name:"Шахта", desc:"+0.6 золота/сек за уровень", currency:"gold"},
+        {k:"bounty", name:"Награда", desc:"+1 золото за убийство", currency:"gold"},
+        {k:"blueprint", name:"Чертежи", desc:"−4% стоимость башен/уровень", currency:"gold"},
+        {k:"salvage", name:"Утилизация", desc:"+5% возврат при продаже/уровень", currency:"gold"},
+        {k:"alchemy", name:"Алхимия", desc:"+10% эссенции/уровень", currency:"essence"},
+        {k:"workshop", name:"Мастерская", desc:"Небольшой бонус удобства (космет.).", currency:"gold"},
+      ];
+      const cards = U.map(u=>{
+        const lv = S.upgrades[u.k]||0;
+        const cost = upgradeCost(u.k);
+        const can = (u.currency==="gold") ? (S.gold >= cost) : (S.essence >= Math.ceil(cost/2));
+        const shownCost = u.currency==="gold" ? `${cost}💰` : `${Math.ceil(cost/2)}🧪`;
+        return `
+          <div class="item">
+            <div class="icon"><img alt="" src="${svgIcon("up_"+u.k, 64)}" width="42" height="42"></div>
+            <div class="meta">
+              <b>${u.name} <span class="tiny">ур. ${lv}</span></b>
+              <span>${u.desc}</span>
+              <div class="kv" style="margin-top:6px"><span>Цена</span><b>${shownCost}</b></div>
+            </div>
+            <div class="actions">
+              <button class="btn ${can?"primary":""}" data-up="${u.k}">Купить</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      leftContent.innerHTML = `
+        <div class="panel">
+          <h3>Постоянные улучшения</h3>
+          <div class="muted">Апгрейды переживают обычные волны, но <b>сбрасываются престижем</b>.</div>
+          <div class="hr"></div>
+          <div class="list">${cards}</div>
+        </div>
+      `;
+
+      leftContent.querySelectorAll("[data-up]").forEach(btn=>{
+        btn.addEventListener("click", ()=>{
+          const k = btn.dataset.up;
+          const costGold = upgradeCost(k);
+          const isEss = (k==="alchemy");
+          if (isEss){
+            const c = Math.ceil(costGold/2);
+            if (S.essence < c){ toast("🧪 Мало эссенции", `Нужно: ${c}`); return; }
+            S.essence -= c;
+          } else {
+            if (!spendGold(costGold)){ toast("💰 Мало золота", `Нужно: ${costGold}`); return; }
+          }
+          S.upgrades[k] = (S.upgrades[k]||0) + 1;
+          toast("⬆️ Улучшено", `${k} → ур. ${S.upgrades[k]}`);
+          recomputeDerived();
+          renderAll();
+        });
+      });
+    }
+
+    if (leftTab === "maps"){
+      const mapCards = Object.values(MAPS).map(m=>{
+        const unlocked = mapUnlocked(m.id);
+        const active = S.mapId === m.id;
+        const req = unlocked ? "" : `Откроется на волне ${m.unlockWave} или через навык.`;
+        return `
+          <div class="item" style="${unlocked?"":"opacity:.62"}">
+            <div class="icon"><img alt="" src="${svgIcon("map_"+m.id, 64)}" width="42" height="42"></div>
+            <div class="meta">
+              <b>${m.name} ${active?'<span class="tiny" style="color:var(--good)">• активна</span>':""}</b>
+              <span>${m.desc}</span>
+              <div class="muted" style="margin-top:6px">${req}</div>
+            </div>
+            <div class="actions">
+              <button class="btn ${unlocked && !active ? "primary":""}" data-map="${m.id}" ${unlocked && !active ? "" : "disabled"}>
+                ${active ? "Выбрана" : (unlocked ? "Выбрать" : "Закрыта")}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      leftContent.innerHTML = `
+        <div class="panel">
+          <h3>Карты</h3>
+          <div class="muted">
+            Смена карты безопасна: текущая волна остановится, враги и снаряды очищаются. Башни продаются с возвратом.
+          </div>
+          <div class="hr"></div>
+          <div class="list">${mapCards}</div>
+        </div>
+      `;
+
+      leftContent.querySelectorAll("[data-map]").forEach(btn=>{
+        btn.addEventListener("click", ()=>{
+          const id = btn.dataset.map;
+          if (!MAPS[id] || !mapUnlocked(id)) return;
+          if (S.waveInProgress){
+            toast("⛔ Нельзя сейчас", "Останови волну (дождись окончания) или отключи авто и добей волну.");
+            return;
+          }
+          // sell all towers with refund
+          let refund = 0;
+          for (const t of [...S.towers]){
+            refund += Math.floor(towerCost(t.type) * M.salvageRefund());
+          }
+          S.towers = [];
+          S.selectedTowerId = null;
+          gainGold(refund);
+
+          enemies.length = 0; projectiles.length = 0;
+          S.mapId = id;
+          applyMapBackground();
+          toast("🗺️ Переезд", `Карта: ${MAPS[id].name}. Башни проданы, возврат: +${refund}💰`);
+          renderAll();
+        });
+      });
+    }
+
+    if (leftTab === "prestige"){
+      const canPrestige = !S.waveInProgress && (S.bestWave >= 20);
+      const gain = prestigeGainPreview();
+      const bonusTxt = `Текущий бонус: ×${prestigeMult().toFixed(2)} (золото/киллы/доход/урон/эссенция мягко)`;
+      leftContent.innerHTML = `
+        <div class="panel">
+          <h3>Престиж — «Символы» <span class="tiny">делает забеги быстрее</span></h3>
+          <div class="muted">
+            Престиж сбрасывает: золото, эссенцию, башни, улучшения, волну.  
+            Сохраняет: дерево навыков (купленные ноды), SP, карты, символы.
+          </div>
+
+          <div class="hr"></div>
+
+          <div class="grid2">
+            <div class="panel">
+              <h3>Текущие символы</h3>
+              <div class="kv"><span>✨ Символы</span><b style="color:var(--sigil)">${fmt(S.prestige.sigils||0)}</b></div>
+              <div class="kv"><span>Всего получено</span><b>${fmt(S.prestige.totalSigils||0)}</b></div>
+              <div class="kv"><span>Количество престижей</span><b>${fmt(S.prestige.times||0)}</b></div>
+              <div class="hr"></div>
+              <div class="okBox">${bonusTxt}</div>
+            </div>
+
+            <div class="panel">
+              <h3>Сделать престиж</h3>
+              <div class="muted">Доступно с лучшей волны <b>20+</b>. Рекомендуется после 25–35.</div>
+              <div class="hr"></div>
+              <div class="kv"><span>Ожидаемый прирост</span><b style="color:var(--sigil)">+${gain} ✨</b></div>
+              <button class="btn sigil ${canPrestige && gain>0 ? "primary":""}" id="btnDoPrestige" style="margin-top:8px" ${canPrestige && gain>0 ? "" : "disabled"}>
+                Переродиться
+              </button>
+              <div class="dangerBox" style="margin-top:8px">
+                Для подтверждения попросит слово <b>RUNE</b>.
+              </div>
+            </div>
+          </div>
+
+          <div class="hr"></div>
+
+          <div class="panel">
+            <h3>Сброс навыков (рескилл) <span class="tiny">опционально</span></h3>
+            <div class="muted">Можно вернуть SP, чтобы перекинуть билд. Стоит немного символов.</div>
+            <div class="hr"></div>
+            <div class="kv"><span>Цена</span><b style="color:var(--sigil)">${respecCost()} ✨</b></div>
+            <button class="btn ${canRespec() ? "primary":""}" id="btnRespec" ${canRespec() ? "" : "disabled"}>Сбросить дерево</button>
+          </div>
+        </div>
+      `;
+
+      const pBtn = leftContent.querySelector("#btnDoPrestige");
+      if (pBtn){
+        pBtn.addEventListener("click", ()=>{
+          const w = prompt("Введи RUNE чтобы подтвердить престиж:");
+          if (w !== "RUNE"){ toast("Отмена", "Престиж отменён."); return; }
+          doPrestige();
+        });
+      }
+      const rBtn = leftContent.querySelector("#btnRespec");
+      if (rBtn){
+        rBtn.addEventListener("click", ()=>{
+          const w = prompt("Сбросить дерево? Введи RESET:");
+          if (w !== "RESET"){ toast("Отмена", "Сброс отменён."); return; }
+          doRespec();
+        });
+      }
+    }
+
+    if (leftTab === "stats"){
+      leftContent.innerHTML = `
+        <div class="panel">
+          <h3>Статистика</h3>
+          <div class="grid2">
+            <div class="panel">
+              <h3>Прогресс</h3>
+              <div class="kv"><span>Лучшая волна</span><b>${fmt(S.bestWave)}</b></div>
+              <div class="kv"><span>Убийств</span><b>${fmt(S.kills)}</b></div>
+              <div class="kv"><span>Куплено навыков</span><b>${fmt(Object.keys(S.skillsOwned).length)}</b></div>
+              <div class="kv"><span>Открыто башен</span><b>${fmt(unlockedTowerKeys().length)}/${fmt(Object.keys(TOWER_TYPES).length)}</b></div>
+            </div>
+            <div class="panel">
+              <h3>Экономика</h3>
+              <div class="kv"><span>Всего золота</span><b>${fmt(S.totalGoldEarned)}</b></div>
+              <div class="kv"><span>Потрачено</span><b>${fmt(S.totalGoldSpent)}</b></div>
+              <div class="kv"><span>Эссенция</span><b>${fmt(S.totalEssenceEarned)}</b></div>
+            </div>
+          </div>
+
+          <div class="hr"></div>
+          <div class="panel">
+            <h3>Боевые метрики</h3>
+            <div class="kv"><span>Суммарный урон</span><b>${fmt(S.totalDamage)}</b></div>
+            <div class="kv"><span>Текущая карта</span><b>${currentMap().name}</b></div>
+            <div class="muted" style="margin-top:8px">
+              Если хочешь ещё больше “эндгейма” — можно добавить <b>второй престиж-слой</b> (созвездия) и “оффлайн доход”.
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  // ---------- Right render ----------
+  function renderRight(){
+    if (rightTab === "tree"){
+      rightContent.innerHTML = `
+        <div class="panel">
+          <h3>Поиск / фильтр</h3>
+          <input id="treeSearch" type="text" placeholder="Например: 'пробивание', 'карта', 'яд', 'скидки'…" value="${treeSearch.replaceAll('"','&quot;')}" />
+          <div class="hr"></div>
+          <div class="muted">
+            Клик по ноде — купить. “Доступные” — список нод, которые можно купить прямо сейчас.
+          </div>
+          <div class="hr"></div>
+          <div class="skillTree" id="treeGrid"></div>
+        </div>
+      `;
+
+      const searchEl = rightContent.querySelector("#treeSearch");
+      searchEl.addEventListener("input", ()=>{
+        treeSearch = searchEl.value || "";
+        renderRight();
+      });
+
+      const grid = rightContent.querySelector("#treeGrid");
+      const filtered = SKILLS.filter(s=>{
+        if (treeFilter!=="all" && s.cat!==treeFilter) return false;
+        if (treeSearch.trim()){
+          const q = treeSearch.trim().toLowerCase();
+          const hay = (s.name+" "+s.desc+" "+s.id).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      grid.innerHTML = filtered.map(s=>{
+        const okReq = (s.req||[]).every(r => owned(r));
+        const isOwned = owned(s.id);
+        const isLocked = !okReq && !isOwned;
+        const can = canBuySkill(s.id);
+
+        let badge = `<span class="badge">${s.cost} SP</span>`;
+        if (isOwned) badge = `<span class="badge good">Куплено</span>`;
+        else if (!okReq) badge = `<span class="badge warn">Требования</span>`;
+        return `
+          <div class="node ${isOwned?"owned":""} ${isLocked?"locked":""}" data-skill="${s.id}">
+            ${badge}
+            <div class="top">
+              <img class="nicon" alt="" src="${svgIcon("skill_"+s.id, 64)}" width="34" height="34" />
+              <div class="name"><b>${s.name}</b></div>
+            </div>
+            <div class="desc">${s.desc}</div>
+            <div class="tiny" style="margin-top:auto;color:var(--muted)">
+              ${isOwned ? "✔ применено" : can ? "Клик — купить" : (okReq ? "Не хватает SP" : "Есть требования")}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      rightContent.querySelectorAll("[data-skill]").forEach(el=>{
+        el.addEventListener("click", ()=>{
+          const id = el.dataset.skill;
+          const s = SKILL_BY_ID.get(id);
+          if (!s) return;
+          if (owned(id)){ toast("ℹ️ Уже куплено", s.name); return; }
+          if (!canBuySkill(id)){
+            const req = (s.req||[]).map(r => SKILL_BY_ID.get(r)?.name || r);
+            toast("🔒 Нельзя купить", `${req.length ? "Требования: "+req.join(", ")+". " : ""}Нужно ${s.cost} SP.`);
+            return;
+          }
+          buySkill(id);
+        });
+      });
+    }
+
+    if (rightTab === "quick"){
+      const available = SKILLS.filter(s => canBuySkill(s.id));
+      const soon = SKILLS.filter(s => !owned(s.id) && (s.req||[]).every(r => owned(r)) && !canBuySkill(s.id))
+                         .sort((a,b)=>a.cost-b.cost)
+                         .slice(0, 18);
+
+      rightContent.innerHTML = `
+        <div class="panel">
+          <h3>Можно купить сейчас <span class="tiny">${available.length} шт.</span></h3>
+          <div class="muted">Это список нод, которые уже “открыты” по требованиям и хватает SP.</div>
+          <div class="hr"></div>
+          <div class="list">
+            ${available.length ? available.slice(0, 40).map(s=>`
+              <div class="item">
+                <div class="icon"><img alt="" src="${svgIcon("skill_"+s.id, 64)}" width="42" height="42"></div>
+                <div class="meta">
+                  <b>${s.name}</b>
+                  <span>${s.desc}</span>
+                  <div class="kv" style="margin-top:6px"><span>Цена</span><b>${s.cost} SP</b></div>
+                </div>
+                <div class="actions">
+                  <button class="btn primary" data-qbuy="${s.id}">Купить</button>
+                </div>
+              </div>
+            `).join("") : `<div class="hint">Сейчас нет “моментально доступных” нод. Забери SP из банка или пройди ещё пару волн.</div>`}
+          </div>
+
+          <div class="hr"></div>
+
+          <h3>Открыто, но не хватает SP <span class="tiny">(топ 18)</span></h3>
+          <div class="list" style="margin-top:8px">
+            ${soon.map(s=>`
+              <div class="item" style="opacity:.85">
+                <div class="icon"><img alt="" src="${svgIcon("skill_"+s.id, 64)}" width="42" height="42"></div>
+                <div class="meta">
+                  <b>${s.name}</b>
+                  <span>${s.desc}</span>
+                </div>
+                <div class="actions">
+                  <span class="pill">нужно <b>${s.cost}</b> SP</span>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+
+      rightContent.querySelectorAll("[data-qbuy]").forEach(btn=>{
+        btn.addEventListener("click", ()=>{
+          buySkill(btn.dataset.qbuy);
+        });
+      });
+    }
+
+    if (rightTab === "codex"){
+      rightContent.innerHTML = `
+        <div class="panel">
+          <h3>Кодекс</h3>
+          <div class="muted">
+            <b>SP</b> копится в банке за волны (каждые 3 волны + бонусы). Нажми «Забрать очки».<br><br>
+            <b>Символы (престиж)</b>: доступны с лучшей волны 20+. Престиж ускоряет следующие забеги.
+          </div>
+          <div class="hr"></div>
+          <div class="panel">
+            <h3>Уникальные механики</h3>
+            <div class="muted">
+              • Лимит башен увеличивается в дереве (“Штат строителей”).<br>
+              • Пробивание снарядов (болт/снайпер) — “Сквозные болты”.<br>
+              • Радиус взрыва — “Расширенный взрыв”.<br>
+              • Яд/огонь — длительность DOT через узлы стихии.<br>
+              • Знамя — аура урона/скорости по соседним башням.
+            </div>
+          </div>
+          <div class="hr"></div>
+          <div class="panel">
+            <h3>Карты</h3>
+            <div class="muted">
+              Карты открываются по лучшей волне (8/16/24) или через навыки “Карта: …”.<br>
+              На каждой карте немного разные модификаторы врагов/награды.
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (rightTab === "tips"){
+      rightContent.innerHTML = `
+        <div class="panel">
+          <h3>Советы</h3>
+          <div class="hint">
+            • На “Фьорде” и длинных тропах: Огонь/Яд очень сильны (DOT успевает тикать).<br>
+            • На “Спиральнике”: Пушка + Лёд = контроль толпы на поворотах.<br>
+            • “Двойные мосты”: Снайпер/Призма держат длинные прямые.<br>
+            • Знамя ставь так, чтобы накрывать 3–6 атакующих башен.
+          </div>
+          <div class="hr"></div>
+          <div class="dangerBox">
+            Если хочешь ещё сложнее: делай престиж позже (30–40), тогда символов будет заметно больше.
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  // ---------- Prestige actions ----------
+  function prestigeGainPreview(){
+    const w = Math.max(0, (S.bestWave||1) - 18);
+    if (w <= 0) return 0;
+    // gentle curve
+    return Math.floor(Math.pow(w, 1.15) / 4);
+  }
+
+  function doPrestige(){
+    if (S.waveInProgress) return;
+    if (S.bestWave < 20){ toast("🔒 Рано", "Нужно достичь лучшей волны 20+."); return; }
+    const gain = prestigeGainPreview();
+    if (gain <= 0){ toast("ℹ️ Мало символов", "Подними лучшую волну ещё немного."); return; }
+
+    S.prestige.sigils += gain;
+    S.prestige.totalSigils += gain;
+    S.prestige.times += 1;
+
+    // reset run resources + upgrades + towers; keep skills + SP
+    S.upgrades = {...defaultState().upgrades};
+    enemies.length = 0; projectiles.length = 0;
+
+    bootstrapNewRun();
+    toast("✨ Престиж!", `+${gain} символов. Новый старт: ${startingGold()}💰`);
+    save(true);
+    renderAll();
+  }
+
+  function respecCost(){
+    // small but meaningful cost
+    const bought = Object.keys(S.skillsOwned||{}).length;
+    const base = 3 + Math.floor(bought / 18);
+    return base;
+  }
+
+  function canRespec(){
+    return !S.waveInProgress && (S.prestige.sigils||0) >= respecCost() && Object.keys(S.skillsOwned||{}).length > 0;
+  }
+
+  function doRespec(){
+    if (!canRespec()){ toast("⛔ Нельзя", "Не хватает символов или идёт волна."); return; }
+    const cost = respecCost();
+    S.prestige.sigils -= cost;
+
+    // refund SP equal to total cost of owned nodes
+    let refunded = 0;
+    for (const id of Object.keys(S.skillsOwned)){
+      const s = SKILL_BY_ID.get(id);
+      if (s) refunded += s.cost;
+    }
+    S.skillPoints += refunded;
+    S.skillsOwned = {};
+    toast("🔁 Рескилл", `Вернулось: +${refunded} SP (−${cost} символов).`);
+    recomputeDerived();
+    renderAll();
+  }
+
+  // ---------- Input ----------
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+  canvas.addEventListener("mousedown", (e)=>{
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left);
+    const y = (e.clientY - rect.top);
+    const {gx,gy} = snapToGrid(x,y);
+    const t = towerAtGrid(gx,gy);
+
+    if (e.button === 2){
+      if (t){ sellTower(t.id); renderAll(); }
+      return;
+    }
+
+    if (t){
+      S.selectedTowerId = t.id;
+      toast("🎯 Выбор", `${TOWER_TYPES[t.type].name} (ур.${t.level})`);
+      renderAll();
+      return;
+    }
+
+    if (buildMode.selectedType){
+      placeTower(buildMode.selectedType, gx, gy);
+      renderAll();
+    }
+  });
+
+  // ---------- Buttons / tabs ----------
+  document.getElementById("btnSave").addEventListener("click", ()=>save(false));
+  document.getElementById("btnWipe").addEventListener("click", wipe);
+
+  document.querySelectorAll("#leftTabs .tab").forEach(t=>{
+    t.addEventListener("click", ()=> setLeftTab(t.dataset.tab));
+  });
+  document.querySelectorAll("#rightTabs .tab").forEach(t=>{
+    t.addEventListener("click", ()=> setRightTab(t.dataset.tab));
+  });
+
+  document.getElementById("btnStartWave").addEventListener("click", startWave);
+  document.getElementById("btnAuto").addEventListener("click", ()=>{ S.autoWave = !S.autoWave; renderHud(); });
+  document.getElementById("btnSpeed").addEventListener("click", ()=>{
+    S.speed = (S.speed===1 ? 2 : (S.speed===2 ? 3 : 1));
+    renderHud();
+  });
+
+  document.getElementById("btnClaimSP").addEventListener("click", ()=>{
+    if (S.skillPointsBank <= 0){ toast("📜 Пусто", "В банке нет очков."); return; }
+    S.skillPoints += S.skillPointsBank;
+    toast("📜 Получено", `+${S.skillPointsBank} SP`);
+    S.skillPointsBank = 0;
+    renderAll();
+  });
+
+  document.getElementById("btnTreeFilterAll").addEventListener("click", ()=>{ treeFilter="all"; renderRight(); });
+  document.getElementById("btnTreeFilterEco").addEventListener("click", ()=>{ treeFilter="eco"; renderRight(); });
+  document.getElementById("btnTreeFilterWar").addEventListener("click", ()=>{ treeFilter="war"; renderRight(); });
+  document.getElementById("btnTreeFilterElem").addEventListener("click", ()=>{ treeFilter="elem"; renderRight(); });
+  document.getElementById("btnTreeFilterUtil").addEventListener("click", ()=>{ treeFilter="util"; renderRight(); });
+
+  document.getElementById("btnExport").addEventListener("click", ()=>{
+    const data = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+    navigator.clipboard?.writeText(data).then(()=>{
+      toast("📦 Экспорт", "Код сохранения скопирован в буфер.");
+    }).catch(()=>{
+      prompt("Скопируй вручную:", data);
+    });
+  });
+
+  document.getElementById("btnImport").addEventListener("click", ()=>{
+    const code = prompt("Вставь код сохранения:");
+    if (!code) return;
+    try{
+      const obj = JSON.parse(decodeURIComponent(escape(atob(code))));
+      localStorage.setItem(SAVE_KEY, JSON.stringify(obj));
+      load();
+      recomputeDerived();
+      applyMapBackground();
+      toast("📥 Импорт", "Сохранение загружено.");
+      renderAll();
+    }catch(e){
+      toast("⛔ Ошибка", "Не удалось импортировать. Проверь код.");
+    }
+  });
+
+  // ---------- Drawing ----------
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+
+    // grid
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.strokeStyle = "rgba(255,255,255,.08)";
+    ctx.lineWidth = 1;
+    for (let x=0;x<=W;x+=GRID){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for (let y=0;y<=H;y+=GRID){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+    ctx.restore();
+
+    // path
+    const pts = getPathPoints();
+    const PW = currentMap().pathWidth || 30;
+    ctx.save();
+    ctx.lineCap="round"; ctx.lineJoin="round";
+    ctx.strokeStyle = "rgba(255,255,255,.20)";
+    ctx.lineWidth = PW;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x,pts[0].y);
+    for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(0,0,0,.28)";
+    ctx.lineWidth = PW-10;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x,pts[0].y);
+    for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y);
+    ctx.stroke();
+    ctx.restore();
+
+    // towers
+    for (const t of S.towers){
+      const {x,y} = gridToCenter(t.gx,t.gy);
+      const sel = (t.id===S.selectedTowerId);
+
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.beginPath();
+      ctx.fillStyle = sel ? "rgba(90,169,255,.22)" : "rgba(255,255,255,.06)";
+      ctx.strokeStyle = sel ? "rgba(90,169,255,.65)" : "rgba(255,255,255,.14)";
+      ctx.lineWidth = 2;
+      ctx.arc(0,0,16,0,Math.PI*2);
+      ctx.fill(); ctx.stroke();
+
+      // mark
+      ctx.fillStyle = {
+        bolt: "rgba(255,255,255,.70)",
+        frost:"rgba(83,190,255,.75)",
+        fire:"rgba(255,140,90,.78)",
+        arc:"rgba(179,136,255,.78)",
+        cannon:"rgba(210,210,210,.70)",
+        prism:"rgba(255,255,255,.70)",
+        sniper:"rgba(255,209,102,.78)",
+        poison:"rgba(83,242,166,.78)",
+        banner:"rgba(255,215,255,.78)",
+      }[t.type] || "rgba(255,255,255,.7)";
+
+      ctx.beginPath();
+      ctx.arc(0,0,7,0,Math.PI*2);
+      ctx.fill();
+
+      // banner aura ring
+      if (t.type==="banner"){
+        const s = TOWER_TYPES.banner.stats.aura;
+        ctx.beginPath();
+        ctx.strokeStyle = "rgba(255,215,255,.18)";
+        ctx.lineWidth = 2;
+        ctx.arc(0,0,s.radius,0,Math.PI*2);
+        ctx.stroke();
+      }
+
+      // level
+      ctx.fillStyle = "rgba(0,0,0,.65)";
+      ctx.font = "11px " + getComputedStyle(document.body).fontFamily;
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText(String(t.level), 0, 22);
+
+      // range if selected
+      if (sel){
+        const st = towerStats(t);
+        ctx.beginPath();
+        ctx.strokeStyle = "rgba(90,169,255,.22)";
+        ctx.lineWidth = 2;
+        ctx.arc(0,0,st.range,0,Math.PI*2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    // enemies
+    for (const e of enemies){
+      if (!e.alive) continue;
+      ctx.save();
+      ctx.translate(e.x,e.y);
+      const r = e.elite ? 12 : 9;
+      ctx.beginPath();
+      ctx.fillStyle = e.elite ? "rgba(255,93,115,.55)" : "rgba(255,255,255,.45)";
+      ctx.strokeStyle = "rgba(0,0,0,.35)";
+      ctx.lineWidth = 2;
+      ctx.arc(0,0,r,0,Math.PI*2);
+      ctx.fill(); ctx.stroke();
+
+      // hp bar
+      const w = 26, h = 5;
+      ctx.translate(-w/2, -r-12);
+      ctx.fillStyle = "rgba(0,0,0,.55)";
+      ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "rgba(83,242,166,.85)";
+      ctx.fillRect(0,0,w*clamp(e.hp/e.hpMax,0,1),h);
+
+      // status dots
+      let yy = 8;
+      if (e.slow>0.01){
+        ctx.fillStyle = "rgba(83,190,255,.85)";
+        ctx.fillRect(0,yy, 6, 2); yy+=4;
+      }
+      if (e.burn>0.01){
+        ctx.fillStyle = "rgba(255,140,90,.85)";
+        ctx.fillRect(0,yy, 6, 2); yy+=4;
+      }
+      if (e.poison>0.01){
+        ctx.fillStyle = "rgba(83,242,166,.85)";
+        ctx.fillRect(0,yy, 6, 2); yy+=4;
+      }
+
+      if (e.lastCrit>0){
+        ctx.globalAlpha = clamp(e.lastCrit*3,0,1);
+        ctx.fillStyle = "rgba(255,209,102,.9)";
+        ctx.fillRect(0,-8, w, 3);
+      }
+
+      ctx.restore();
+    }
+
+    // projectiles
+    for (const p of projectiles){
+      if (!p.alive) continue;
+      ctx.save();
+      ctx.translate(p.x,p.y);
+      ctx.beginPath();
+      ctx.fillStyle = {
+        physical:"rgba(255,255,255,.75)",
+        frost:"rgba(83,190,255,.85)",
+        fire:"rgba(255,140,90,.85)",
+        arc:"rgba(179,136,255,.85)",
+        poison:"rgba(83,242,166,.85)"
+      }[p.element] || "rgba(255,255,255,.8)";
+      ctx.arc(0,0,3,0,Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // base
+    ctx.save();
+    const end = pointAlongPath(1);
+    ctx.translate(end.x, end.y);
+    ctx.beginPath();
+    ctx.fillStyle = "rgba(90,169,255,.18)";
+    ctx.strokeStyle = "rgba(90,169,255,.55)";
+    ctx.lineWidth = 3;
+    ctx.arc(0,0,18,0,Math.PI*2);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- Update loop ----------
+  let last = now();
+
+  function update(dt){
+    if (toastUntil && now() > toastUntil){
+      toastEl.classList.remove("show");
+      toastUntil = 0;
+    }
+
+    // passive income
+    const income = M.passiveGoldPerSec();
+    if (income > 0) gainGold(income * dt);
+
+    // wave logic
+    if (S.waveInProgress){
+      const plan = wavePlan(S.wave);
+      S.waveTimer += dt;
+      while (S.enemiesSpawned < plan.count && S.waveTimer >= plan.spawnInterval){
+        S.waveTimer -= plan.spawnInterval;
+        const isElite = plan.elite && (S.enemiesSpawned>0) && (S.enemiesSpawned % plan.elite.every === 0);
+        spawnEnemy(S.wave, !!isElite, plan.elite);
+        S.enemiesSpawned++;
+      }
+
+      const alive = enemies.some(e=>e.alive);
+      if (S.enemiesSpawned >= plan.count && !alive){
+        enemies.length = 0;
+        projectiles.length = 0;
+        finishWave(true);
+      }
+    } else {
+      if (S.autoWave){
+        if (!enemies.some(e=>e.alive)) startWave();
+      }
+    }
+
+    // enemies
+    for (const e of enemies){
+      if (!e.alive) continue;
+
+      // DOT
+      if (e.burn > 0){
+        applyDamage(e, (e.burnDps||0) * dt, "fire");
+        e.burn -= dt;
+      }
+      if (e.poison > 0){
+        applyDamage(e, (e.poisonDps||0) * dt, "poison");
+        e.poison -= dt;
+      }
+
+      // decay statuses
+      if (e.lastCrit>0) e.lastCrit -= dt;
+      e.slow = Math.max(0, e.slow - dt*0.55);
+      e.armorShred = Math.max(0, (e.armorShred||0) - dt*0.20);
+
+      // move
+      const slowCap = 0.65 + 0.02*M.slowBonus();
+      const slowFactor = 1 - clamp(e.slow, 0, slowCap);
+      const spd = e.spd * slowFactor;
+
+      e.t += (spd * dt) / pathTotalLength();
+      e.t = clamp(e.t, 0, 1.05);
+
+      const p = pointAlongPath(clamp(e.t,0,1));
+      e.x = p.x; e.y = p.y;
+
+      if (e.t >= 1){
+        e.alive = false;
+        const dmg = e.elite ? 9 : 4;
+        S.baseHP -= dmg;
+        if (S.baseHP <= 0){
+          S.baseHP = 0;
+          enemies.length = 0;
+          projectiles.length = 0;
+          finishWave(false);
+          break;
+        }
+      }
+    }
+
+    // towers attack
+    let dpsApprox = 0;
+    for (const t of S.towers){
+      const {x,y} = gridToCenter(t.gx,t.gy);
+      const st = towerStats(t);
+
+      // approx DPS
+      dpsApprox += st.beam ? (st.dmg * 8) : (st.dmg / st.rate);
+
+      // banner doesn't shoot
+      if (t.type === "banner") continue;
+
+      t.cd -= dt;
+      if (t.cd > 0) continue;
+
+      const target = findTarget(x,y,st.range);
+      if (!target){
+        if (st.beam){ t.beamRamp = Math.max(0, t.beamRamp - dt*1.2); t.beamLock=null; }
+        continue;
+      }
+
+      if (st.beam){
+        t.cd = st.rate;
+        if (t.beamLock !== target) { t.beamLock = target; t.beamRamp = 0; }
+        t.beamRamp = Math.min(3.0, t.beamRamp + dt*1.6);
+        const beamDmg = st.dmg * (1 + t.beamRamp*0.55) * 10;
+        applyDamage(target, beamDmg * st.rate, TOWER_TYPES[t.type].element);
+        if (TOWER_TYPES[t.type].element==="arc" && Math.random() < (0.06 * ownedCountInTag("mech_chainrange"))){
+          chainZap(target, beamDmg*0.55);
+        }
+      } else {
+        t.cd = st.rate;
+        fireProjectile(x,y,target, st, t.type);
+      }
+    }
+
+    // projectiles
+    for (const p of projectiles){
+      if (!p.alive) continue;
+      const tgt = p.target;
+      if (!tgt || !tgt.alive){
+        p.alive = false;
+        continue;
+      }
+      const dx = tgt.x - p.x;
+      const dy = tgt.y - p.y;
+      const d = Math.hypot(dx,dy);
+
+      if (d < 6){
+        // hit
+        applyDamage(tgt, p.dmg, p.element);
+
+        // statuses
+        if (p.slow){
+          const baseSlow = 0.25 + 0.02*M.slowBonus();
+          tgt.slow = Math.max(tgt.slow, baseSlow);
+        }
+        if (p.burn){
+          const dur = 2.5 * (1 + 0.12*M.burnBonus());
+          tgt.burn = Math.max(tgt.burn, dur);
+          tgt.burnDps = (p.burn * 0.85) * (1 + 0.10*ownedCountInTag("mech_burn"));
+        }
+        if (p.poison){
+          const dur = 2.6 * (1 + 0.12*M.poisonBonus());
+          tgt.poison = Math.max(tgt.poison, dur);
+          tgt.poisonDps = (p.poison * 0.80) * (1 + 0.10*ownedCountInTag("mech_poison"));
+        }
+        if (p.shred){
+          tgt.armorShred = Math.min(0.22, (tgt.armorShred||0) + p.shred);
+        }
+
+        // splash
+        if (p.splash > 0){
+          for (const e of enemies){
+            if (!e.alive || e===tgt) continue;
+            if (dist(tgt.x,tgt.y,e.x,e.y) <= p.splash){
+              applyDamage(e, p.dmg*0.55, p.element);
+            }
+          }
+        }
+
+        // arc chain chance (simple: small chance if arc)
+        const chainChance = 0.06 * ownedCountInTag("mech_chainrange");
+        if (p.element==="arc" && Math.random() < chainChance){
+          chainZap(tgt, p.dmg*0.65);
+        }
+
+        // reward on kill
+        if (!tgt.alive){
+          const g = M.goldPerKill() * tgt.rewardMult;
+          gainGold(g);
+          gainEssence((tgt.elite ? 1 : 0) + (S.wave%6===0 ? 1 : 0));
+          S.kills++;
+        }
+
+        // pierce: hop to next nearby enemy
+        if (p.pierce > 0){
+          p.pierce -= 1;
+          const next = findNextPierceTarget(tgt.x,tgt.y, tgt);
+          if (next){
+            p.target = next;
+            // continue from impact point
+            p.x = tgt.x; p.y = tgt.y;
+            continue;
+          }
+        }
+
+        p.alive = false;
+        continue;
+      }
+
+      // move
+      const vx = (dx / (d||1)) * p.spd;
+      const vy = (dy / (d||1)) * p.spd;
+      p.x += vx * dt;
+      p.y += vy * dt;
+    }
+
+    // cleanup projectiles
+    for (let i=projectiles.length-1;i>=0;i--){
+      if (!projectiles[i].alive) projectiles.splice(i,1);
+    }
+
+    // HUD DPS
+    document.getElementById("uiDps").textContent = fmt(dpsApprox);
+  }
+
+  function loop(){
+    const t = now();
+    const rawDt = (t - last) / 1000;
+    last = t;
+    const dt = clamp(rawDt, 0, 0.05) * S.speed;
+
+    update(dt);
+    draw();
+    renderHud();
+
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- Init ----------
+  function init(){
+    load();
+    buildSkillTree();
+    recomputeDerived();
+    resize();
+    applyMapBackground();
+
+    // if new save, ensure some start gold exists
+    if (!S.gold || S.gold < 1) bootstrapNewRun();
+
+    renderAll();
+    toast("👋 Готово!", "Вкладка «Башни» → выбери башню → поставь → старт волны. Престиж открыт с волны 20+.");
+
+    requestAnimationFrame(loop);
+
+    setInterval(()=>save(true), 15000);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
+а приложение после выключения компьютера  автоматически включалось в скрытом режиме
